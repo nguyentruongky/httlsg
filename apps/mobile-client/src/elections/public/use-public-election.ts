@@ -1,3 +1,4 @@
+import { usePublicJoinLock } from "./use-public-join-lock";
 import { createElectionPolling } from "../polling";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -20,6 +21,33 @@ import {
 } from "./draft";
 const initialId = () =>
   /^\/vote\/([a-f0-9-]{36})\/?$/i.exec(window.location.pathname)?.[1] ?? "";
+const initialPin = () => {
+  const params = new URLSearchParams(window.location.search);
+  return params.get("code")?.replace(/\D/g, "").slice(0, 6) ?? "";
+};
+// Error codes that indicate the user is not eligible to join this election
+const INELIGIBLE_ERROR_CODES = new Set([
+  "SESSION_CLOSED",
+  "SESSION_CANCELLED",
+  "SESSION_CHECKING",
+  "SESSION_NOT_FOUND",
+  "SESSION_CHANGED",
+  "DEVICE_ALREADY_JOINED",
+  "OTP_ALREADY_USED",
+  "SESSION_NOT_OPEN",
+  "SESSION_UNAVAILABLE",
+  "LOCATION_REQUIRED",
+  "LOCATION_CHALLENGE_EXPIRED",
+]);
+// Error codes that should NOT clear the PIN (user should see error and retry with different code)
+const PERSISTENT_ERROR_CODES = new Set([
+  "OTP_ALREADY_USED",
+  "DEVICE_ALREADY_JOINED",
+  "SESSION_NOT_FOUND",
+  "SESSION_CHANGED",
+  "INVALID_OTP",
+  "INVALID_OTP_FORMAT",
+]);
 export function usePublicElection() {
   const [sessionId, setSessionId] = useState(initialId);
   const [session, setSession] = useState<PublicElectionSession | null>(null);
@@ -33,6 +61,15 @@ export function usePublicElection() {
   const [busy, setBusy] = useState(false);
   const [connectionApproved, setConnectionApproved] = useState(false);
   const [loading, setLoading] = useState(Boolean(initialId()));
+  const [initialPinValue] = useState(initialPin);
+  const [ineligibleError, setIneligibleError] = useState<{
+    code: string;
+    message: string;
+  } | null>(null);
+  const [lastFailedPin, setLastFailedPin] = useState<string | null>(null);
+  const [failureCount, setFailureCount] = useState(0);
+  const joinLock = usePublicJoinLock(!sessionId);
+  const { deviceLocked, lockExpiresAt, applyLockedUntil } = joinLock;
   const [attempt, setAttempt] = useState<{
     distance: number;
     accuracy: number;
@@ -53,6 +90,9 @@ export function usePublicElection() {
     setConnectionApproved(false);
     setError("");
     setNetworkError("");
+    setIneligibleError(null);
+    setLastFailedPin(null);
+    setFailureCount(0);
     setSessionId("");
     setSession(null);
     setQuery("");
@@ -63,6 +103,9 @@ export function usePublicElection() {
   const accept = useCallback((value: PublicElectionSession) => {
     if (!mounted.current) return;
     if (!value.location.verified) setConnectionApproved(false);
+    setIneligibleError(null);
+    setLastFailedPin(null);
+    setFailureCount(0);
     setSession((previous) =>
       previous?.id === value.id && previous.receipt && !value.receipt
         ? previous
@@ -119,10 +162,16 @@ export function usePublicElection() {
   }, [selected, sessionId]);
   const join = useCallback(
     async (credentials: PublicElectionJoin) => {
-      if (busyRef.current) return false;
+      if (
+        busyRef.current ||
+        !joinLock.ready ||
+        (lockExpiresAt !== null && lockExpiresAt > Date.now())
+      )
+        return false;
       busyRef.current = true;
       setBusy(true);
       setError("");
+      setIneligibleError(null);
       try {
         const value = await publicElectionRequest<PublicElectionSession>(
           "join",
@@ -136,33 +185,74 @@ export function usePublicElection() {
         accept(value);
         setAttempt(null);
         setTab("candidates");
+        setLastFailedPin(null);
         window.history.replaceState({}, "", `/vote/${value.id}`);
+        // Clear the code from URL after successful join
+        if (window.location.search) {
+          window.history.replaceState({}, "", window.location.pathname);
+        }
         return true;
       } catch (error) {
-        if (mounted.current) setError(publicErrorMessage(error));
+        if (mounted.current) {
+          const message = publicErrorMessage(error);
+          setError(message);
+          const errorCode =
+            error instanceof PublicElectionError ? error.code : null;
+          const errorData =
+            error instanceof PublicElectionError ? error.data : null;
+          // Track failure count for wrong code and ineligible attempts
+          // Top error shows for 1st and 2nd attempts; eligibility error shows on 3rd
+          const isWrongCode =
+            errorCode === "INVALID_OTP" || errorCode === "INVALID_OTP_FORMAT";
+          const isIneligible =
+            errorCode && INELIGIBLE_ERROR_CODES.has(errorCode);
+          const isLocked = errorCode === "OTP_LOCKED";
+
+          if (isLocked) {
+            setError("");
+            if (errorData?.lockedUntil) {
+              await applyLockedUntil(errorData.lockedUntil);
+            } else {
+              await joinLock.refresh();
+            }
+            setFailureCount(3);
+          } else if (isWrongCode || isIneligible) {
+            // Extract failure count from error message: "Mã OTP không hợp lệ. Còn X lần thử trước khi thiết bị bị khóa."
+            const match = message.match(/Còn (\d+) lần thử/);
+            if (match) {
+              const remaining = parseInt(match[1], 10);
+              setFailureCount(3 - remaining); // 1, 2, or 3
+            } else {
+              setFailureCount((prev) => prev + 1);
+            }
+          } else {
+            // Reset failure count for other errors
+            setFailureCount(0);
+          }
+
+          if (isIneligible) {
+            setIneligibleError({ code: errorCode!, message });
+          }
+          // Persist the failed PIN for error display (don't clear for certain errors)
+          if (errorCode && PERSISTENT_ERROR_CODES.has(errorCode)) {
+            setLastFailedPin(credentials.pin);
+          }
+        }
         return false;
       } finally {
         busyRef.current = false;
         if (mounted.current) setBusy(false);
       }
     },
-    [accept],
+    [
+      accept,
+      session,
+      joinLock.ready,
+      joinLock.refresh,
+      lockExpiresAt,
+      applyLockedUntil,
+    ],
   );
-  const initialInvite = useRef(false);
-  useEffect(() => {
-    if (initialInvite.current) return;
-    initialInvite.current = true;
-    if (!window.location.hash && !window.location.search) return;
-    const url = new URL(window.location.href);
-    const hasQrToken =
-      new URLSearchParams(url.hash.slice(1)).has("join") ||
-      url.searchParams.has("token");
-    window.history.replaceState({}, "", window.location.pathname);
-    if (hasQrToken)
-      setError(
-        "Hiện chỉ hỗ trợ tham gia bằng mã OTP. Vui lòng nhập mã gồm 6 chữ số.",
-      );
-  }, []);
   const verify = async () => {
     if (busyRef.current) return;
     busyRef.current = true;
@@ -251,6 +341,12 @@ export function usePublicElection() {
       setBusy(false);
     }
   };
+  // Clear the URL code param on mount if present (prevents re-processing)
+  useEffect(() => {
+    if (initialPinValue && window.location.search) {
+      // Don't clear immediately - let the initialPin effect handle it
+    }
+  }, [initialPinValue]);
   return {
     session,
     connectionApproved,
@@ -275,5 +371,12 @@ export function usePublicElection() {
     submit,
     leave,
     refresh,
+    initialPin: initialPinValue,
+    ineligibleError,
+    lastFailedPin,
+    deviceLocked,
+    lockExpiresAt,
+    joinLock,
+    failureCount,
   };
 }

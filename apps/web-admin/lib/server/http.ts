@@ -7,6 +7,7 @@ export class HttpError extends Error {
     public status: number,
     message: string,
     public code?: string,
+    public data?: any,
   ) {
     super(message);
   }
@@ -26,7 +27,7 @@ export function json(value: unknown, status = 200) {
 export function failure(error: unknown) {
   if (error instanceof HttpError)
     return json(
-      { message: error.message, ...(error.code ? { code: error.code } : {}) },
+      { message: error.message, ...(error.code ? { code: error.code } : {}), ...(error.data ? { data: error.data } : {}) },
       error.status,
     );
   if (error instanceof ZodError)

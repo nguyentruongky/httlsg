@@ -1,8 +1,13 @@
+import {
+  PublicElectionDeviceSchema,
+  type PublicElectionDevice,
+} from "@org/core";
 export class PublicElectionError extends Error {
   constructor(
     message: string,
     public status: number,
     public code?: string,
+    public data?: { lockedUntil?: string | null },
   ) {
     super(message);
   }
@@ -41,6 +46,7 @@ async function performPublicElectionRequest<T>(
         data?.message ?? "Không thể kết nối phiên bầu cử. Vui lòng thử lại.",
         response.status,
         data?.code,
+        data?.data,
       );
     if (!data)
       throw new PublicElectionError(
@@ -74,10 +80,12 @@ export async function publicElectionRequest<T>(
   input?: unknown,
   signal?: AbortSignal,
 ): Promise<T> {
-  if (path !== "join")
+  if (path !== "join" && path !== "device")
     return performPublicElectionRequest<T>(path, input, signal);
   const join = async () => {
-    await performPublicElectionRequest<{ ready: boolean }>(
+    if (path === "device")
+      return performPublicElectionRequest<T>(path, input, signal);
+    await performPublicElectionRequest<PublicElectionDevice>(
       "device",
       undefined,
       signal,
@@ -94,3 +102,18 @@ export const publicErrorMessage = (error: unknown) =>
   error instanceof Error
     ? error.message
     : "Không thể xử lý yêu cầu. Vui lòng thử lại.";
+
+export async function readPublicElectionDevice(
+  signal?: AbortSignal,
+): Promise<PublicElectionDevice> {
+  const result = PublicElectionDeviceSchema.safeParse(
+    await publicElectionRequest<unknown>("device", undefined, signal),
+  );
+  if (!result.success)
+    throw new PublicElectionError(
+      "Không thể đọc trạng thái khóa. Vui lòng thử lại.",
+      503,
+      "INVALID_RESPONSE",
+    );
+  return result.data;
+}

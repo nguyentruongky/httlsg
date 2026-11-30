@@ -78,7 +78,7 @@ The public OTP join flow now:
    `GET /api/public/elections/device` before submitting the code. Browser Web Locks
    serialize join requests across same-origin tabs where supported, including the
    first cookie initialization.
-2. Locks the browser's join-guard row inside the request transaction, so concurrent
+2. Locks the network/browser signature’s join-guard row inside the request transaction, so concurrent
    wrong attempts cannot skip the counter.
 3. Counts invalid/malformed OTPs, changed credentials and codes consumed by another
    browser. The third failed validation locks **new OTP joins for 15 minutes**,
@@ -111,12 +111,37 @@ resumable through their existing session URL.
 The public client displays these server messages. Security records are stored in
 the dedicated table; they are not added to an election's member activity list.
 
-**Device scope:** this is server-side enforcement for the existing browser cookie,
-shared by tabs in that browser profile. It is not a physical-device fingerprint.
-Clearing cookies, private browsing or another browser creates another identity;
-without Web Locks, simultaneous first-cookie initialization cannot be serialized
-across tabs by the client. Physical-device identity would require a different
-identity/enrollment design.
+**Lock scope and deadlines:** OTP join guards use a SHA-256 signature of the
+proxy-provided client IP and normalized User-Agent, independently of the HttpOnly
+admission cookie. Normal tabs and private windows on the same IP with the same
+browser signature therefore share failures and the same lock deadline. The guard
+is global across elections because an unknown OTP cannot identify an election.
+It is not proof of a physical device: different IPs or browser signatures have
+different guards, and matching browsers behind a shared IP can share a lock.
+The deployment proxy must replace untrusted forwarded-IP headers. Admission,
+connection checks and ballots retain their separate cookie-based identity.
+
+`locked_until` remains a PostgreSQL `timestamptz` in the existing migration-065
+guard table. The third wrong attempt sets it once; already-locked joins return
+before admission validation or counter updates, without extending it. The device
+endpoint returns `{ ready: true, lockStatus: { locked, lockedUntil, expiresAt,
+failures } }`; `expiresAt` is a compatibility alias. `OTP_LOCKED` responses return
+HTTP 429 with `{ message, code, data: { lockedUntil } }`. Both deadlines are the
+same absolute UTC ISO timestamp from the database.
+
+The entry form waits for a successful device read before accepting an OTP, with a
+retry action when that read fails. `use-public-join-lock.ts` owns the TanStack Query
+read, initial hydration, storage/BroadcastChannel notifications, focus/visibility
+refresh and five-second foreground polling while on the entry screen. Private
+windows have isolated browser messaging, so existing private windows discover
+changes through polling or focus; a newly opened window reads the lock immediately.
+`join-card.tsx` only renders the deadline countdown from `lockedUntil - Date.now()`;
+it does not invent a new duration. Leaving or restoring an admitted session does
+not clear a server lock. Existing admissions remain usable during a join lockout.
+No database migration is added by this synchronization fix; migration 065 is
+still required. Previously stored cookie-keyed guards cannot be mapped to a
+network signature without the originating request and are not retroactively
+converted.
 
 Validation: workspace typechecking only. No automated or manual tests were added
 or run under the current project instructions.

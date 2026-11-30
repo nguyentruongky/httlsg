@@ -12,6 +12,7 @@ export function PublicQrScanner({
   const [error, setError] = useState("");
   const video = useRef<HTMLVideoElement>(null);
   const scan = useRef(onScan);
+  const lastScannedCode = useRef<string | null>(null);
   scan.current = onScan;
   useEffect(() => {
     if (!open) return;
@@ -74,9 +75,16 @@ export function PublicQrScanner({
               { inversionAttempts: "dontInvert" },
             );
             if (code) {
+              const codeData = code.data;
+              // Deduplicate: don't process the same code twice in a row
+              if (lastScannedCode.current === codeData) {
+                timer = setTimeout(read, 200);
+                return;
+              }
+              lastScannedCode.current = codeData;
               stop();
               setOpen(false);
-              scan.current(code.data);
+              scan.current(codeData);
               return;
             }
           }
@@ -100,6 +108,12 @@ export function PublicQrScanner({
       stop();
       document.removeEventListener("visibilitychange", hide);
     };
+  }, [open]);
+  // Reset last scanned code when closed
+  useEffect(() => {
+    if (!open) {
+      lastScannedCode.current = null;
+    }
   }, [open]);
   return (
     <div className="space-y-3">

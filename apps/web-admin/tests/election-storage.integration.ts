@@ -105,7 +105,7 @@ async function main() {
         [ticket.id, candidateIds.slice(0, 2)],
       );
       await db.query(
-        "UPDATE church.election_rounds SET status='open',opened_at=now() WHERE id=$1",
+        "UPDATE church.election_rounds SET status='open',phase='checking',opened_at=now() WHERE id=$1",
         [roundId],
       );
       const sql = readFileSync(

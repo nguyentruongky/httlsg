@@ -40,54 +40,107 @@ export function PublicElectionPage() {
   );
   const failed = Boolean(session && failedSession === session.id);
   const blocked = closed || (needsCheck && failed);
+  const ineligible = Boolean(election.ineligibleError);
+  const showEligibilityError =
+    !election.deviceLocked &&
+    ineligible &&
+    (election.failureCount >= 3 ||
+      election.ineligibleError?.code === "OTP_LOCKED");
   const restart = () => {
     setFailedSession(null);
     election.leave();
   };
   const showEntry = !election.loading && (!session || (needsCheck && !failed));
+  // Clear URL code param after initial processing to prevent re-processing on refresh
+  useEffect(() => {
+    if (election.initialPin && window.location.search) {
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+  }, [election.initialPin]);
   return (
     <main
       className={`mobile-client min-h-dvh px-4 pb-8 pt-[max(1.5rem,env(safe-area-inset-top))] text-[#20211d] sm:px-6 ${blocked ? "bg-white" : "bg-[#f8f7f3]"}`}
     >
       <div className="mx-auto max-w-2xl space-y-5">
-        {session && !needsCheck && !closed && (
+        {session && !needsCheck && !closed && !showEligibilityError && (
           <header className="flex items-start justify-between gap-3">
             <h1 className="mt-2 text-2xl font-bold leading-tight">
               {session.title}
             </h1>
           </header>
         )}
-        {election.error && !blocked && (
-          <p
-            role="alert"
-            className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm leading-relaxed text-red-800"
-          >
-            {election.error}
-          </p>
-        )}
-        {election.networkError && !needsCheck && !blocked && (
-          <div
-            role="status"
-            className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
-          >
-            <p>{election.networkError}</p>
-            <Button
-              variant="outline"
-              className="mt-3"
-              onClick={() => void election.refresh().catch(() => {})}
+        {election.networkError &&
+          !needsCheck &&
+          !blocked &&
+          !showEligibilityError && (
+            <div
+              role="status"
+              className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
             >
-              Thử kết nối lại
-            </Button>
-          </div>
-        )}
-        {election.loading && !session && (
+              <p>{election.networkError}</p>
+              <Button
+                variant="outline"
+                className="mt-3"
+                onClick={() => void election.refresh().catch(() => {})}
+              >
+                Thử kết nối lại
+              </Button>
+            </div>
+          )}
+        {election.loading && !session && !showEligibilityError && (
           <LoadingView message="Đang tải phiên bầu cử…" />
         )}
-        {showEntry && (
+        {showEligibilityError && (
+          <ElectionEligibilityError
+            session={
+              session ?? {
+                id: "",
+                electionId: 0,
+                connection: { admissionId: "", token: "" },
+                title: "Bầu cử trực tuyến",
+                status: "closed" as const,
+                point: { latitude: 0, longitude: 0 },
+                radiusMeters: 0,
+                maximumAccuracyMeters: 0,
+                location: {
+                  verified: false,
+                  distanceMeters: null,
+                  accuracyMeters: null,
+                  verifiedUntil: null,
+                },
+                challenge: { nonce: "", expiresAt: "" },
+                candidates: [],
+                receipt: null,
+              }
+            }
+            reason={election.ineligibleError!.code as any}
+            onBack={restart}
+          />
+        )}
+        {!session &&
+          !election.joinLock.ready &&
+          (election.joinLock.error ? (
+            <div role="alert" className="space-y-3 text-center">
+              <p>{election.joinLock.error}</p>
+              <Button
+                disabled={election.joinLock.checking}
+                onClick={() => void election.joinLock.refresh()}
+              >
+                Thử lại
+              </Button>
+            </div>
+          ) : (
+            <LoadingView message="Đang kiểm tra trạng thái thiết bị…" />
+          ))}
+        {showEntry && election.joinLock.ready && !showEligibilityError && (
           <PublicJoinCard
             busy={election.busy || needsCheck}
             silent={needsCheck}
             onJoin={election.join}
+            initialPin={election.initialPin}
+            error={election.error}
+            deviceLocked={election.deviceLocked}
+            lockExpiresAt={election.lockExpiresAt}
           />
         )}
         {session &&

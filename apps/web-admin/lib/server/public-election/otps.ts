@@ -124,8 +124,9 @@ export async function publicElectionOtps(
       { count: items.length, format: "pdf" },
       request,
     );
+    const origin = request.headers.get("origin") ?? `http://localhost:5173`;
     return {
-      bytes: await electionOtpDocument(election.name, items),
+      bytes: await electionOtpDocument(election.name, items, origin),
       format: "pdf",
       filename: `E${election.id}_danh-sach-ma.pdf`,
     };

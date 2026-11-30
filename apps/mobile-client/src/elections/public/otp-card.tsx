@@ -3,6 +3,8 @@ import {
   PUBLIC_OTP_CARD_INSTRUCTIONS,
 } from "@org/core";
 import { Badge, cn } from "@org/ui";
+import QRCode from "qrcode";
+import { useEffect, useRef, useState } from "react";
 export type ElectionOtp = {
   id: string;
   order: number;
@@ -13,11 +15,35 @@ export type ElectionOtp = {
 export function OtpCard({
   item,
   electionName,
+  baseUrl,
 }: {
   item: ElectionOtp;
   electionName: string;
+  baseUrl?: string;
 }) {
   const used = Boolean(item.usedAt);
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+  const qrCanvasRef = useRef<HTMLCanvasElement>(null);
+  const qrGenerated = useRef(false);
+  const qrUrl = `${baseUrl ?? window.location.origin}/vote?code=${item.pin}`;
+  useEffect(() => {
+    if (qrGenerated.current || !qrCanvasRef.current) return;
+    QRCode.toCanvas(qrCanvasRef.current, qrUrl, {
+      width: 128,
+      margin: 1,
+      errorCorrectionLevel: "M",
+    })
+      .then(() => {
+        const canvas = qrCanvasRef.current;
+        if (canvas) {
+          setQrDataUrl(canvas.toDataURL("image/png"));
+          qrGenerated.current = true;
+        }
+      })
+      .catch(() => {
+        // Silently fail, QR code is optional
+      });
+  }, [qrUrl]);
   return (
     <article
       className={cn(
@@ -44,9 +70,27 @@ export function OtpCard({
       >
         {electionName}
       </h4>
+      {qrDataUrl && (
+        <div className="my-4 flex justify-center">
+          <img
+            src={qrDataUrl}
+            alt={`QR code for ${item.pin}`}
+            className="w-28 h-28 sm:w-32 sm:h-32"
+          />
+        </div>
+      )}
+      {!qrDataUrl && (
+        <div className="my-4 flex justify-center">
+          <canvas
+            ref={qrCanvasRef}
+            className="w-28 h-28 sm:w-32 sm:h-32"
+            aria-hidden="true"
+          />
+        </div>
+      )}
       <p
         className={cn(
-          "my-5 font-mono text-3xl font-bold tracking-[.2em]",
+          "my-2 font-mono text-3xl font-bold tracking-[.2em]",
           used ? "text-[#686a65]" : "text-[#1a1a17]",
         )}
       >

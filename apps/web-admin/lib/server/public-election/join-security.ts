@@ -2,13 +2,14 @@ import { ZodError } from "zod";
 import type { DB } from "../db";
 import { HttpError } from "../http";
 import { joinPublicElection } from "./actions";
-import { publicCredentialHash } from "./credentials";
+import type { PublicElectionLockStatus } from "@org/core";
 
-const lockError = () =>
+const lockError = (lockedUntil: Date | null) =>
   new HttpError(
     429,
     "Đã nhập sai OTP 3 lần. Thiết bị bị khóa tham gia trong 15 phút. Vui lòng thử lại sau.",
     "OTP_LOCKED",
+    { lockedUntil: lockedUntil?.toISOString() ?? null },
   );
 
 async function logAttempt(
@@ -31,22 +32,26 @@ export async function attemptPublicElectionJoin(
   db: DB,
   browser: string,
   input: unknown,
+  hash: string,
 ) {
-  const hash = publicCredentialHash("voter", browser);
   await db.query(
     "INSERT INTO church.election_public_join_guards(browser_hash) VALUES($1) ON CONFLICT DO NOTHING",
     [hash],
   );
   const guard = (
-    await db.query<{ failures: number; locked: boolean }>(
-      `SELECT failures,COALESCE(locked_until>now(),false) AS locked
+    await db.query<{
+      failures: number;
+      locked: boolean;
+      locked_until: Date | null;
+    }>(
+      `SELECT failures,locked_until,COALESCE(locked_until>now(),false) AS locked
        FROM church.election_public_join_guards WHERE browser_hash=$1 FOR UPDATE`,
       [hash],
     )
   ).rows[0];
   if (guard.locked) {
     await logAttempt(db, hash, "locked", "OTP_LOCKED", guard.failures);
-    return lockError();
+    return lockError(guard.locked_until);
   }
   const reset = await db.query(
     `UPDATE church.election_public_join_guards SET failures=0,locked_until=NULL,updated_at=now()
@@ -74,18 +79,21 @@ export async function attemptPublicElectionJoin(
         ));
     if (!invalid) throw error;
     const updated = (
-      await db.query<{ failures: number }>(
+      await db.query<{ failures: number; locked_until: Date | null }>(
         `UPDATE church.election_public_join_guards
          SET failures=LEAST(3,failures+1),
-             locked_until=CASE WHEN failures+1>=3 THEN now()+interval '15 minutes' ELSE NULL END,
-             updated_at=now() WHERE browser_hash=$1 RETURNING failures`,
+             locked_until=CASE WHEN locked_until>now() THEN locked_until
+               WHEN failures+1>=3 THEN now()+interval '15 minutes' ELSE NULL END,
+             updated_at=now() WHERE browser_hash=$1 RETURNING failures,locked_until`,
         [hash],
       )
     ).rows[0];
     const reason =
       error instanceof HttpError ? error.code! : "INVALID_OTP_FORMAT";
     await logAttempt(db, hash, "invalid", reason, updated.failures);
-    if (updated.failures >= 3) return lockError();
+    if (updated.failures >= 3) {
+      return lockError(updated.locked_until);
+    }
     return new HttpError(
       error instanceof HttpError ? error.status : 400,
       `Mã OTP không hợp lệ. Còn ${3 - updated.failures} lần thử trước khi thiết bị bị khóa.`,
@@ -99,4 +107,26 @@ export async function attemptPublicElectionJoin(
   );
   await logAttempt(db, hash, "accepted", "OTP_ACCEPTED", 0);
   return result;
+}
+export async function getDeviceLockStatus(
+  db: DB,
+  hash: string,
+): Promise<PublicElectionLockStatus> {
+  const row = (
+    await db.query<{
+      failures: number;
+      locked_until: Date | null;
+      locked: boolean;
+    }>(
+      `SELECT failures,locked_until,COALESCE(locked_until>now(),false) AS locked
+       FROM church.election_public_join_guards WHERE browser_hash=$1`,
+      [hash],
+    )
+  ).rows[0];
+  return {
+    locked: row?.locked ?? false,
+    lockedUntil: row?.locked ? row.locked_until!.toISOString() : null,
+    expiresAt: row?.locked ? row.locked_until!.toISOString() : null,
+    failures: row?.failures ?? 0,
+  };
 }

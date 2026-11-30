@@ -1,14 +1,30 @@
 import PDFDocument from "pdfkit";
 import { join } from "node:path";
+import QRCode from "qrcode";
 import {
   PUBLIC_OTP_CARD_HEADER,
   PUBLIC_OTP_CARD_INSTRUCTIONS,
 } from "@org/core";
 
-export function electionOtpDocument(
+export async function electionOtpDocument(
   title: string,
   items: Array<{ order: number; pin: string; usedAt: string | null }>,
+  baseUrl?: string,
 ): Promise<Buffer> {
+  // Pre-generate all QR codes
+  const qrCodeCache = new Map<string, Buffer>();
+  for (const item of items) {
+    const qrUrl = `${baseUrl ?? `http://localhost:5173`}/bau-cu?code=${item.pin}`;
+    if (!qrCodeCache.has(qrUrl)) {
+      const buffer = await QRCode.toBuffer(qrUrl, {
+        width: 128,
+        margin: 1,
+        errorCorrectionLevel: "M",
+      });
+      qrCodeCache.set(qrUrl, buffer);
+    }
+  }
+
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({
       size: "A4",
@@ -70,10 +86,18 @@ export function electionOtpDocument(
           .lineTo(x + width - 14, dividerY)
           .strokeColor(used ? "#d2d3d0" : "#e6e4dd")
           .stroke();
+        // QR Code
+const qrUrl = `${baseUrl ?? `http://localhost:5173`}/vote?code=${item.pin}`;
+        const qrBuffer = qrCodeCache.get(qrUrl)!;
+        const qrSize = 90;
+        const qrX = x + (width - qrSize) / 2;
+        const qrY = dividerY + 12;
+        doc.image(qrBuffer, qrX, qrY, { width: qrSize, height: qrSize });
+        const pinY = qrY + qrSize + 8;
         doc
           .fontSize(40)
           .fillColor(used ? "#686a65" : "#1a1a17")
-          .text(item.pin, x + 14, dividerY + 14, {
+          .text(item.pin, x + 14, pinY, {
             width: width - 28,
             align: "center",
             characterSpacing: 4,
@@ -82,7 +106,7 @@ export function electionOtpDocument(
         doc
           .fontSize(8.5)
           .fillColor(secondaryColor)
-          .text(PUBLIC_OTP_CARD_INSTRUCTIONS, x + 16, dividerY + 68, {
+          .text(PUBLIC_OTP_CARD_INSTRUCTIONS, x + 16, pinY + 55, {
             width: width - 32,
             height: 43,
             align: "center",

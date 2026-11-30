@@ -7,19 +7,30 @@ import {
   publicCredentialHash,
   publicVoterCookie,
   publicVoterCookieOptions,
+  getDeviceIdentifier,
 } from "./credentials";
 import { publicElectionAction } from "./actions";
-import { attemptPublicElectionJoin } from "./join-security";
+import {
+  attemptPublicElectionJoin,
+  getDeviceLockStatus,
+} from "./join-security";
 import { publicElectionConnection } from "./connection";
 export async function publicElectionApi(request: Request, path: string[]) {
   const browser = publicBrowserCredential(request);
+  const deviceId = getDeviceIdentifier(request);
   let issueCookie = false;
   try {
     const [id, action = ""] = path;
     const device =
       request.method === "GET" && id === "device" && path.length === 1;
+    const lockStatus =
+      request.method === "GET" &&
+      id === "device" &&
+      action === "lock-status" &&
+      path.length === 2;
     const valid =
       device ||
+      lockStatus ||
       (request.method === "POST" && id === "join" && path.length === 1) ||
       (z.uuid().safeParse(id).success &&
         path.length <= 2 &&
@@ -46,7 +57,7 @@ export async function publicElectionApi(request: Request, path: string[]) {
       } else if (id === "join") {
         issueCookie = true;
         await rateLimit(
-          `public-election-join:${publicCredentialHash("voter", browser)}`,
+          `public-election-join:${publicCredentialHash("voter", deviceId)}`,
           20,
         );
         await rateLimit(`public-election-join-ip:${ip}`, 1200);
@@ -62,7 +73,11 @@ export async function publicElectionApi(request: Request, path: string[]) {
         request.headers.get("sec-fetch-site") === "cross-site"
       )
         throw new HttpError(403, "Nguồn yêu cầu không hợp lệ.");
-      const response = json({ ready: true });
+      // Also return lock status for immediate hydration
+      const lockStatus = await transaction(async (db) =>
+        getDeviceLockStatus(db, deviceId),
+      );
+      const response = json({ ready: true, lockStatus });
       response.cookies.set(
         publicVoterCookie(),
         browser,
@@ -70,12 +85,18 @@ export async function publicElectionApi(request: Request, path: string[]) {
       );
       return response;
     }
+    if (lockStatus) {
+      const value = await transaction(async (db) =>
+        getDeviceLockStatus(db, deviceId),
+      );
+      return json(value);
+    }
     const input = request.method === "POST" ? await body(request, 16384) : {};
     const value = await transaction(async (db) =>
       action === "connection"
         ? publicElectionConnection(db, browser, id, input)
         : id === "join"
-          ? attemptPublicElectionJoin(db, browser, input)
+          ? attemptPublicElectionJoin(db, browser, input, deviceId)
           : publicElectionAction(
               db,
               browser,

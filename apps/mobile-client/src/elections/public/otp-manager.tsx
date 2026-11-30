@@ -210,6 +210,7 @@ export function PublicOtpManager({ electionId }: { electionId: number }) {
               key={item.id}
               item={item}
               electionName={electionName || `Bầu cử #${electionId}`}
+              baseUrl={window.location.origin}
             />
           ))}
         </div>

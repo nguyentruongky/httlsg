@@ -152,3 +152,22 @@ export const PublicConnectionResult = z.object({
   valid: z.boolean(),
   reason: PublicConnectionReason.nullable(),
 });
+
+/** Absolute server deadline shared by device checks and OTP lock errors. */
+export const PublicElectionLockStatusSchema = z
+  .object({
+    locked: z.boolean(),
+    lockedUntil: z.iso.datetime().nullable(),
+    /** Compatibility alias for older public clients. */
+    expiresAt: z.iso.datetime().nullable(),
+    failures: z.number().int().min(0).max(3),
+  })
+  .refine((value) => !value.locked || value.lockedUntil !== null);
+export type PublicElectionLockStatus = z.infer<
+  typeof PublicElectionLockStatusSchema
+>;
+export const PublicElectionDeviceSchema = z.object({
+  ready: z.literal(true),
+  lockStatus: PublicElectionLockStatusSchema,
+});
+export type PublicElectionDevice = z.infer<typeof PublicElectionDeviceSchema>;

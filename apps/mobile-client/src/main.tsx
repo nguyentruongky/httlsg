@@ -42,9 +42,11 @@ async function start() {
             defaultTheme="light"
             enableSystem={false}
           >
-            <Toaster>
-              <PublicElectionPage />
-            </Toaster>
+            <QueryClientProvider client={client}>
+              <Toaster>
+                <PublicElectionPage />
+              </Toaster>
+            </QueryClientProvider>
           </ThemeProvider>
         </PageErrorBoundary>
       </StrictMode>,
