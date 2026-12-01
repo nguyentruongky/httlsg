@@ -1,21 +1,10 @@
 import { electionPhase, ELECTION_PHASE_LABELS } from "@org/core";
 import { LoadingView } from "@org/ui";
 import { useElectionResultsPolling } from "./use-election-results-polling";
-import { useCallback, useEffect, useState } from "react";
-import {
-  apiRequest,
-  authenticatedFetch,
-  electionAdmin,
-  electionAccess,
-  electionSearch,
-  useAuth,
-} from "@org/core";
-import { Button, Input, useToast } from "@org/ui";
-import { FilePlus2, FileCheck2 } from "lucide-react";
-import {
-  downloadElectionFile,
-  localMeta,
-} from "./local-election";
+import { useState } from "react";
+import { apiRequest, authenticatedFetch, electionSearch } from "@org/core";
+import { Button, Input } from "@org/ui";
+import { downloadElectionFile } from "./local-election";
 
 const post = (path: string, data: unknown = {}) =>
   apiRequest<any>(path, { method: "POST", body: JSON.stringify(data) });
@@ -93,8 +82,8 @@ export function Results({ round, run }: ResultsProps) {
       sort === "name"
         ? a.full_name.localeCompare(b.full_name, "vi")
         : sort === "number"
-        ? a.candidate_no - b.candidate_no
-        : b.votes - a.votes,
+          ? a.candidate_no - b.candidate_no
+          : b.votes - a.votes,
     );
 
   return (

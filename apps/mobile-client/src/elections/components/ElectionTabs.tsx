@@ -1,34 +1,17 @@
 import { BottomNavigation } from "@org/ui";
-import { List, Settings2, Users, ClipboardList, BarChart3 } from "lucide-react";
+import { BarChart3, ClipboardList, Settings2 } from "lucide-react";
 
 interface ElectionTabsProps {
   tab: number;
   setTab: (tab: number) => void;
   round: any;
-  admin: boolean;
 }
 
-export function ElectionTabs({ tab, setTab, round, admin }: ElectionTabsProps) {
+export function ElectionTabs({ tab, setTab, round }: ElectionTabsProps) {
   const tabs = [
-    { id: 0, label: "Ứng viên", icon: List },
-    { id: 1, label: "Kiểm phiếu", icon: Users },
-    { id: 2, label: "Log sự kiện", icon: ClipboardList },
-    {
-      id: 3,
-      label: "Kết quả",
-      icon: BarChart3,
-      disabled: !round,
-    },
-    ...(admin
-      ? [
-          {
-            id: 4,
-            label: "Cài đặt",
-            icon: Settings2,
-            disabled: false,
-          },
-        ]
-      : []),
+    { id: 0, label: "Cài đặt", icon: Settings2 },
+    { id: 1, label: "Log sự kiện", icon: ClipboardList },
+    { id: 2, label: "Kết quả", icon: BarChart3, disabled: !round },
   ];
 
   return (

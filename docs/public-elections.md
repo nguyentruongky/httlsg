@@ -206,3 +206,51 @@ Private backup files and the migration receipt are retained under
 separately under `.local-data/production-backup-keys/`. These directories are ignored
 by Git. The complete encrypted archive was authenticated and its PostgreSQL archive
 catalogue was read successfully; no database restore was performed.
+
+### Invalid OTP IP location log
+
+Apply migration **070** (`070_public_election_attempt_location.sql`) before deploying.
+Denied OTP attempts (invalid, locked, and duplicate-device) retain their request IP
+and Vercel-provided IP city, region, country, and approximate coordinates. These
+are network-area estimates, not a street address or proof of a person's location;
+VPNs and shared networks can change the apparent area. No reverse geocoding of
+an IP centroid into a misleading street address is performed. Location headers
+are used only on Vercel (`VERCEL=1`); the trusted deployment proxy must replace
+forwarded IP and geolocation headers. Missing or malformed values remain null.
+There is no external lookup, API key, or additional dependency. Local requests
+and older records may have no location. Invalid IP values are stored as null
+rather than causing an inet insertion failure.
+
+Election administrators can view the latest 1,000 denied requests under
+**Log sự kiện → bộ lọc OTP không hợp lệ**. This is explicitly a global security log,
+visible from each election's log: unknown OTPs cannot be attributed to an election.
+Existing election-specific device totals and polling policies are unchanged.
+The log never includes submitted OTPs or browser credentials. Attempt logging and
+lock counters still commit together before the error response.
+
+### Unified event log
+
+**Log sự kiện** opens a single newest-first feed combining connection checks,
+submissions, denied OTP requests, and other activities. Quick filter pills offer
+**Tất cả**, **Kết nối**, **Gởi phiếu**, **OTP không hợp lệ**, and
+**Hoạt động khác**. Each entry identifies its category; OTP entries remain marked
+as global security records. Existing polling, category limits (1,000 each), and
+invalid-connection summary/filter behavior are preserved. Filtering is local and
+does not discard fetched records or issue additional requests.
+
+### Production rollout — migrations 068–070
+
+Production now records migrations **001–070**. The previously missing **068**
+(election type), **069** (OTP request IP), and **070** (approximate IP location)
+were applied in one transaction after a verified-TLS encrypted backup. Migration
+068 now registers its version and is included in `scripts/database.ts`.
+
+The new columns, IP index, runtime logging permissions, and migration records
+were confirmed. Election, round, candidate, ballot, action-log, and OTP security
+record counts were preserved. No election rounds were open during the migration.
+The encrypted archive was authenticated and its PostgreSQL catalogue read;
+no restore or application tests were performed.
+
+Private backup and migration receipts are retained under
+`.local-data/production-migrations/2026-12-01T21-45-37.924Z/`, with the encryption
+key kept separately under `.local-data/production-backup-keys/`.

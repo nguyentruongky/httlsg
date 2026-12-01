@@ -26,6 +26,7 @@ export type ActivityLog = {
 };
 export type AuditData = {
   polling: boolean;
+  otpAttempts?: OtpAttemptLog[];
   items: ActivityLog[];
   connections: {
     summary: {
@@ -41,4 +42,20 @@ export type AuditData = {
     summary: { total: number; paper: number; online: number };
     items: SubmissionLog[];
   };
+};
+
+export type OtpAttemptLog = {
+  id: string;
+  created_at: string;
+  outcome: "invalid" | "locked" | "duplicate_device";
+  reason: string;
+  failure_count: number;
+  client_ip: string | null;
+  ip_location: {
+    city: string | null;
+    region: string | null;
+    country: string | null;
+    latitude: number | null;
+    longitude: number | null;
+  } | null;
 };

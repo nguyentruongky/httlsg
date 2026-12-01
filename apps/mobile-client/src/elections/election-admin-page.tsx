@@ -143,11 +143,12 @@ export function ElectionAdminPage({
   useEffect(() => {
     if (!user || !electionId) return;
     let active = true;
-    const loadTab = async () => {
-      const saved = await localMeta(`election-tab:${user.id}:${electionId}`);
-      if (active && typeof saved === "number") setTab(saved);
-      setTabLoaded(true);
-    };
+      const loadTab = async () => {
+        const saved = await localMeta(`election-tab:${user.id}:${electionId}`);
+        if (active && typeof saved === "number")
+          setTab(Math.min(Math.max(saved, 0), 2));
+        setTabLoaded(true);
+      };
     void loadTab();
     return () => {
       active = false;

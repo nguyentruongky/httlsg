@@ -1,14 +1,14 @@
+import { AUDIT_FILTERS, auditFeed, type AuditFilter } from "./audit-feed";
+import { AuditFeedList } from "./audit-feed-list";
 import { LoadingView } from "@org/ui";
 import { createElectionPolling } from "./polling";
 import { useEffect, useState } from "react";
 import { apiRequest } from "@org/core";
 import { AuditSummary } from "./audit-summary";
-import { ActivityLogs, ConnectionLogs, SubmissionLogs } from "./audit-log-list";
 import type { AuditData } from "./audit-types";
 
 import { useClientRoute } from "../client-router";
 
-type Tab = "connections" | "submissions" | "activity";
 export function ElectionAudit({
   election,
   run,
@@ -19,7 +19,7 @@ export function ElectionAudit({
   const route = useClientRoute();
   const onDetails = route === `/client/admin/elections/${election}`;
   const [data, setData] = useState<AuditData | null>(null);
-  const [tab, setTab] = useState<Tab>("connections");
+  const [filter, setFilter] = useState<AuditFilter>("all");
   const [invalidOnly, setInvalidOnly] = useState(false);
   useEffect(() => {
     if (!onDetails) return;
@@ -42,21 +42,14 @@ export function ElectionAudit({
     return polling.stop;
   }, [election, run, onDetails]);
   if (!data) return <LoadingView message="Đang tải nhật ký…" />;
-  const connections = data.connections.items.filter(
-    (item) => !invalidOnly || item.status === "invalid",
-  );
-  const count =
-    tab === "connections"
-      ? connections.length
-      : tab === "submissions"
-        ? data.submissions.items.length
-        : data.items.length;
+  const entries = auditFeed(data, filter, invalidOnly);
+  const count = entries.length;
   return (
     <div className="space-y-4 text-[#20231f]">
       <AuditSummary
         data={data}
         onInvalid={() => {
-          setTab("connections");
+          setFilter("connections");
           setInvalidOnly(true);
         }}
       />
@@ -65,19 +58,13 @@ export function ElectionAudit({
           className="flex flex-wrap gap-2 border-b border-[#e6e4dd] p-3"
           aria-label="Loại nhật ký"
         >
-          {(
-            [
-              ["connections", "Kết nối"],
-              ["submissions", "Gửi phiếu"],
-              ["activity", "Hoạt động khác"],
-            ] as const
-          ).map(([value, label]) => (
+          {AUDIT_FILTERS.map(([value, label]) => (
             <button
               key={value}
               type="button"
-              aria-pressed={tab === value}
-              onClick={() => setTab(value)}
-              className={`min-h-11 rounded-lg px-4 text-sm font-semibold ${tab === value ? "bg-[#215e3d] text-white" : "text-stone-600 hover:bg-stone-100"}`}
+              aria-pressed={filter === value}
+              onClick={() => setFilter(value)}
+              className={`min-h-11 rounded-full border px-4 text-sm font-semibold ${filter === value ? "border-[#215e3d] bg-[#215e3d] text-white" : "border-stone-200 text-stone-600 hover:bg-stone-100"}`}
             >
               {label}
             </button>
@@ -86,9 +73,9 @@ export function ElectionAudit({
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e6e4dd] px-4 py-3 text-sm text-stone-500">
           <p>
             {data.polling ? "Cập nhật tự động · " : ""}Hiển thị {count} mục gần
-            nhất (tối đa 1.000)
+            nhất (tối đa 1.000 mỗi loại)
           </p>
-          {tab === "connections" && (
+          {filter === "connections" && (
             <label className="flex min-h-11 cursor-pointer items-center gap-2 text-stone-700">
               <input
                 type="checkbox"
@@ -100,14 +87,16 @@ export function ElectionAudit({
             </label>
           )}
         </div>
-        {tab === "connections" && <ConnectionLogs items={connections} />}
-        {tab === "submissions" && (
-          <SubmissionLogs items={data.submissions.items} />
+        {(filter === "all" || filter === "otp") && (
+          <p className="border-b border-[#e6e4dd] px-4 py-3 text-sm text-stone-500">
+            Nhật ký OTP thuộc toàn hệ thống. Vị trí từ IP chỉ là ước lượng khu
+            vực mạng.
+          </p>
         )}
-        {tab === "activity" && <ActivityLogs items={data.items} />}
+        <AuditFeedList entries={entries} />
         {count === 0 && (
           <p className="p-8 text-center text-sm text-stone-500">
-            {invalidOnly && tab === "connections"
+            {invalidOnly && filter === "connections"
               ? "Không có kết nối không hợp lệ trong nhật ký gần nhất."
               : "Chưa có hoạt động."}
           </p>

@@ -4,6 +4,8 @@ import { HttpError } from "../http";
 import { joinPublicElection } from "./actions";
 import type { PublicElectionLockStatus } from "@org/core";
 
+import type { PublicRequestLocation } from "./request-location";
+
 const lockError = (lockedUntil: Date | null) =>
   new HttpError(
     429,
@@ -19,12 +21,20 @@ async function logAttempt(
   reason: string,
   failures: number,
   clientIp: string | null,
+  location?: PublicRequestLocation,
 ) {
   // Never store the submitted PIN, its hash, browser credential, or request body.
   await db.query(
-    `INSERT INTO church.election_public_join_attempts(browser_hash,outcome,reason,failure_count,client_ip)
-     VALUES($1,$2,$3,$4,$5)`,
-    [browserHash, outcome, reason, failures, clientIp],
+    `INSERT INTO church.election_public_join_attempts(browser_hash,outcome,reason,failure_count,client_ip,ip_location)
+     VALUES($1,$2,$3,$4,$5,$6::jsonb)`,
+    [
+      browserHash,
+      outcome,
+      reason,
+      failures,
+      clientIp,
+      outcome === "accepted" || !location ? null : JSON.stringify(location),
+    ],
   );
 }
 
@@ -35,6 +45,7 @@ export async function attemptPublicElectionJoin(
   input: unknown,
   hash: string,
   clientIp: string | null,
+  location?: PublicRequestLocation,
 ) {
   await db.query(
     "INSERT INTO church.election_public_join_guards(browser_hash) VALUES($1) ON CONFLICT DO NOTHING",
@@ -59,6 +70,7 @@ export async function attemptPublicElectionJoin(
       "OTP_LOCKED",
       guard.failures,
       clientIp,
+      location,
     );
     return lockError(guard.locked_until);
   }
@@ -84,6 +96,7 @@ export async function attemptPublicElectionJoin(
         error.code,
         failures,
         clientIp,
+        location,
       );
       return error;
     }
@@ -106,7 +119,15 @@ export async function attemptPublicElectionJoin(
     ).rows[0];
     const reason =
       error instanceof HttpError ? error.code! : "INVALID_OTP_FORMAT";
-    await logAttempt(db, hash, "invalid", reason, updated.failures, clientIp);
+    await logAttempt(
+      db,
+      hash,
+      "invalid",
+      reason,
+      updated.failures,
+      clientIp,
+      location,
+    );
     if (updated.failures >= 3) {
       return lockError(updated.locked_until);
     }

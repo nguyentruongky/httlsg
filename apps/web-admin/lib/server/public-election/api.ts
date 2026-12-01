@@ -1,3 +1,4 @@
+import { publicRequestLocation } from "./request-location";
 import { z } from "zod";
 import { transaction } from "../db";
 import { assertOrigin, body, failure, HttpError, json } from "../http";
@@ -18,6 +19,7 @@ import { publicElectionConnection } from "./connection";
 export async function publicElectionApi(request: Request, path: string[]) {
   const browser = publicBrowserCredential(request);
   const deviceId = getDeviceIdentifier(request);
+  const location = publicRequestLocation(request);
   const ip = (request.headers.get("x-forwarded-for") ?? "local")
     .split(",")[0]
     .trim();
@@ -96,7 +98,14 @@ export async function publicElectionApi(request: Request, path: string[]) {
       action === "connection"
         ? publicElectionConnection(db, browser, id, input)
         : id === "join"
-          ? attemptPublicElectionJoin(db, browser, input, deviceId, ip)
+          ? attemptPublicElectionJoin(
+              db,
+              browser,
+              input,
+              deviceId,
+              location.clientIp,
+              location,
+            )
           : publicElectionAction(
               db,
               browser,

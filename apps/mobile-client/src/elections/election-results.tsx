@@ -28,6 +28,7 @@ export function ElectionResults({
   canManageRound,
   onSuccess,
   headerOnly = false,
+  hideHeader = false,
   ballots,
   electionType = "church",
   // Countdown props from parent
@@ -40,6 +41,7 @@ export function ElectionResults({
 }: {
   ballots?: ReactNode;
   headerOnly?: boolean;
+  hideHeader?: boolean;
   electionType?: "church" | "department";
   round: any;
   electionName: string;
@@ -167,7 +169,8 @@ export function ElectionResults({
       className="space-y-5"
       aria-label={`Kết quả bầu cử #${data.round.election_id}`}
     >
-      <ElectionResultsHeader title={electionName} status={status} phase={phase}>
+      {!hideHeader ? (
+        <ElectionResultsHeader title={electionName} status={status} phase={phase}>
         <div
           className="flex flex-wrap items-center gap-3 lg:shrink-0 lg:justify-end"
           aria-label="Thao tác kết quả"
@@ -249,6 +252,7 @@ export function ElectionResults({
           )}
         </div>
       </ElectionResultsHeader>
+      ) : null}
 
       <Dialog
         open={countdown.open}

@@ -533,8 +533,12 @@ async function main() {
       await pool().query(await readFile(resolve("database/066_election_phases.sql"), "utf8"));
     if (!(await pool().query("SELECT 1 FROM church.schema_migrations WHERE version=67")).rowCount)
       await pool().query(await readFile(resolve("database/067_election_management.sql"), "utf8"));
+    if (!(await pool().query("SELECT 1 FROM church.schema_migrations WHERE version=68")).rowCount)
+      await pool().query(await readFile(resolve("database/068_election_type.sql"), "utf8"));
     if (!(await pool().query("SELECT 1 FROM church.schema_migrations WHERE version=69")).rowCount)
       await pool().query(await readFile(resolve("database/069_public_election_join_ip.sql"), "utf8"));
+    if (!(await pool().query("SELECT 1 FROM church.schema_migrations WHERE version=70")).rowCount)
+      await pool().query(await readFile(resolve("database/070_public_election_attempt_location.sql"), "utf8"));
     console.log("Church migrations are up to date.");
   }
 

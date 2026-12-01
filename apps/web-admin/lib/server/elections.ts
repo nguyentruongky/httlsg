@@ -375,6 +375,11 @@ export async function electionDispatch(
         );
       return {
         polling,
+        otpAttempts: (await db.query(
+          `SELECT id,created_at,outcome,reason,failure_count,host(client_ip) client_ip,
+           ip_location FROM church.election_public_join_attempts
+           WHERE outcome <> 'accepted' ORDER BY created_at DESC,id DESC LIMIT 1000`,
+        )).rows,
         connections: await electionConnectionAudit(db, id),
         submissions: await electionSubmissionAudit(db, id),
         items: (

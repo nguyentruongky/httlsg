@@ -409,6 +409,14 @@ export const CandidateManager = forwardRef<
               <Users size={16} className="mr-1" />
               Thêm ứng viên
             </Button>
+            <Button
+              variant="outline"
+              disabled={readOnly || busy || loading}
+              onClick={() => fileInput.current?.click()}
+            >
+              <Upload size={16} className="mr-1" />
+              Nhập từ Excel
+            </Button>
             {!revision && (
               <Button
                 disabled={readOnly || busy || loading || !dirty}

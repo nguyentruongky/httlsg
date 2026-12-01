@@ -1,11 +1,8 @@
 import { navigateClient } from "../../client-router";
 import { ElectionTabs } from "./ElectionTabs";
-import { CandidateManager } from "../candidate-manager";
-import { ScrutineerManager } from "../scrutineer-manager";
 import { ElectionAudit } from "../election-audit";
 import { ElectionResults } from "../election-results";
-import { PublicSessionSettings } from "../public/public-session-settings";
-import { TicketEntry } from "../scrutineer/ticket-entry";
+import { ElectionSettingsTabs } from "./ElectionSettingsTabs";
 import { useElectionResultsPolling } from "../use-election-results-polling";
 import { ElectionStatCard } from "../election-stat-card";
 import { CountedBallotsCard } from "../counted-ballots-card";
@@ -103,34 +100,11 @@ export function ElectionDetailView({
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [closeError, setCloseError] = useState("");
 
-  const handleDeleted = useCallback(
-    async (id: number) => {
-      // This would need access to setDetail and navigateClient which are in the parent
-      // For now, just show a toast
-      toast({ title: "Xóa cuộc bầu cử" });
-    },
-    [toast],
-  );
-
   const electionName = detail?.election?.name ?? "";
   const electionType = detail?.election?.type ?? "church";
   const rounds = detail?.rounds ?? [];
   const round = rounds.at(-1);
 
-  const managementActions =
-    admin && detail?.election ? (
-      <ElectionActions
-        election={{
-          ...detail.election,
-          phase: electionPhase(round ?? { status: "draft" }),
-        }}
-        onChanged={load}
-        onDeleted={handleDeleted}
-        onImport={() => candidateManagerRef.current?.triggerImport()}
-      />
-    ) : null;
-
-  const candidateManagerRef = useRef<{ triggerImport: () => void }>(null);
   const executeRef = useRef<{
     executeStartRound: ((phase: "online" | "checking") => void) | null;
     executeManualChecking: (() => void) | null;
@@ -141,28 +115,31 @@ export function ElectionDetailView({
       <main
         className={cn(
           "mx-auto space-y-5 pb-24",
-          tab === 3 || tab === 4 ? "max-w-7xl" : "max-w-6xl",
+          tab === 0 || tab === 2 ? "max-w-7xl" : "max-w-6xl",
         )}
       >
-        {tab !== 3 && tab !== 4 && (
+        {tab === 2 && (
           <header className="flex flex-wrap items-center justify-between gap-3">
             <h1 className="text-2xl font-bold tracking-tight text-[#1c1b18]">
               {electionName}
             </h1>
-            {managementActions}
+          </header>
+        )}
+        {tab === 1 && (
+          <header className="flex flex-wrap items-center justify-between gap-3">
+            <h1 className="text-2xl font-bold tracking-tight text-[#1c1b18]">
+              {electionName}
+            </h1>
           </header>
         )}
 
-        {(tab === 3 || tab === 4) && managementActions && (
-          <div className="flex justify-end">{managementActions}</div>
-        )}
         {error && (
           <p role="alert" className="text-sm font-medium text-red-600">
             {error}
           </p>
         )}
 
-        {tab !== 3 && tab !== 4 && detail?.election?.description && (
+        {tab === 1 && detail?.election?.description && (
           <p className="text-sm text-[#5c5a54]">
             {detail.election.description}
           </p>
@@ -170,57 +147,8 @@ export function ElectionDetailView({
 
         <section>
           {tab === 0 && (
-            <CandidateManager
-              key={electionId}
-              election={Number(electionId)}
-              organizationId={organizationId}
-              frozen={rounds.some((r: any) => Boolean(r.opened_at))}
-              refresh={load}
-            />
-          )}
-          {tab === 1 && electionType === "department" && round && user && (
-            <TicketEntry
-              key={`ticket-entry:${electionId}`}
-              round={round}
-              user={user}
-              run={run}
-              electionType="department"
-            />
-          )}
-          {tab === 1 && electionType !== "department" && (
-            <ScrutineerManager
-              key={`scrutineers:${electionId}`}
-              election={Number(electionId)}
-              refresh={load}
-              electionName={electionName}
-            />
-          )}
-          {tab === 2 && (
-            <ElectionAudit election={Number(electionId)} run={run} />
-          )}
-          {tab === 3 && round && (
             <div className="space-y-5">
-              <ElectionResults
-                round={round}
-                electionName={electionName}
-                run={run}
-                refresh={load}
-                canManageRound={admin}
-                onSuccess={(msg) => toast({ title: msg })}
-                ballots={<Tickets round={round} user={user} run={run} />}
-                electionType={electionType}
-                countdown={countdown}
-                setCountdown={setCountdown}
-                cancelCountdown={cancelCountdown}
-                handleStartRound={handleStartRound}
-                handleManualChecking={handleManualChecking}
-                setExecuteFunctions={setExecuteFunctions}
-              />
-            </div>
-          )}
-          {tab === 4 && admin && (
-            <div className="space-y-5">
-              {round ? (
+              {admin && (round ? (
                 <ElectionResults
                   round={round}
                   electionName={electionName}
@@ -239,18 +167,54 @@ export function ElectionDetailView({
                 />
               ) : (
                 <ElectionResultsHeader title={electionName} status="draft" />
-              )}
-              <PublicSessionSettings electionId={Number(electionId)} />
+              ))}
+              <ElectionSettingsTabs
+                electionId={Number(electionId)}
+                election={detail.election}
+                organizationId={organizationId}
+                round={round}
+                rounds={rounds}
+                user={user}
+                run={run}
+                electionType={electionType}
+                electionName={electionName}
+                refresh={load}
+                admin={admin}
+              />
             </div>
           )}
-          {tab === 3 && !round && (
+          {tab === 1 && (
+            <ElectionAudit election={Number(electionId)} run={run} />
+          )}
+          {tab === 2 && round && (
+            <div className="space-y-5">
+              <ElectionResults
+                round={round}
+                electionName={electionName}
+                run={run}
+                refresh={load}
+                canManageRound={admin}
+                onSuccess={(msg) => toast({ title: msg })}
+                ballots={<Tickets round={round} user={user} run={run} />}
+                electionType={electionType}
+                countdown={countdown}
+                setCountdown={setCountdown}
+                cancelCountdown={cancelCountdown}
+                handleStartRound={handleStartRound}
+                handleManualChecking={handleManualChecking}
+                setExecuteFunctions={setExecuteFunctions}
+                hideHeader
+              />
+            </div>
+          )}
+          {tab === 2 && !round && (
             <p className="text-sm text-[#6b6963]">
               Chưa lưu danh sách ứng viên.
             </p>
           )}
         </section>
 
-        <ElectionTabs tab={tab} setTab={setTab} round={round} admin={admin} />
+        <ElectionTabs tab={tab} setTab={setTab} round={round} />
       </main>
     </div>
   );
