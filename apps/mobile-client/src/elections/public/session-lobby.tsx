@@ -37,15 +37,15 @@ export function PublicSessionLobby({
         {submitted
           ? "Mỗi lượt tham gia chỉ gửi một phiếu."
           : waiting
-            ? "Vui lòng chờ. Phiên bầu cử chưa bắt đầu. Chọn Làm mới trạng thái sau khi quản trị viên mở bầu cử."
+            ? "Xin chọn bắt đầu khi nhận được thông báo của người hướng dẫn"
             : session.status === "checking"
               ? "Đã đóng cổng nhận phiếu trực tuyến. Ban kiểm phiếu đang đối chiếu và nhập phiếu giấy."
               : "Phiên này không còn nhận phiếu. Lựa chọn chưa gửi sẽ không được tính vào kết quả."}
       </p>
       {(waiting || session.status === "checking") && (
         <>
-          <Button className="mt-4" variant="outline" onClick={onRefresh}>
-            Làm mới trạng thái
+          <Button className="mt-4" onClick={onRefresh}>
+            Bắt đầu
           </Button>
         </>
       )}

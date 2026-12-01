@@ -17,7 +17,7 @@ export function ScrutineerNavigation({
       aria-label="Công việc kiểm phiếu"
       className="fixed inset-x-0 bottom-0 z-40 flex border-t border-[#e4e2da] bg-[#f8f7f3] px-4 pb-[env(safe-area-inset-bottom)]"
       itemClassName={({ active }) =>
-        `min-h-20 text-sm font-semibold ${active ? "text-[#20211d]" : "text-[#929087]"} disabled:opacity-50`
+        `min-h-20 text-[13px] ${active ? "text-[#20211d]" : "text-[#929087]"} disabled:opacity-50`
       }
       items={(
         [

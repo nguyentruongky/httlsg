@@ -18,12 +18,13 @@ async function logAttempt(
   outcome: "accepted" | "invalid" | "locked" | "duplicate_device",
   reason: string,
   failures: number,
+  clientIp: string | null,
 ) {
   // Never store the submitted PIN, its hash, browser credential, or request body.
   await db.query(
-    `INSERT INTO church.election_public_join_attempts(browser_hash,outcome,reason,failure_count)
-     VALUES($1,$2,$3,$4)`,
-    [browserHash, outcome, reason, failures],
+    `INSERT INTO church.election_public_join_attempts(browser_hash,outcome,reason,failure_count,client_ip)
+     VALUES($1,$2,$3,$4,$5)`,
+    [browserHash, outcome, reason, failures, clientIp],
   );
 }
 
@@ -33,6 +34,7 @@ export async function attemptPublicElectionJoin(
   browser: string,
   input: unknown,
   hash: string,
+  clientIp: string | null,
 ) {
   await db.query(
     "INSERT INTO church.election_public_join_guards(browser_hash) VALUES($1) ON CONFLICT DO NOTHING",
@@ -50,7 +52,14 @@ export async function attemptPublicElectionJoin(
     )
   ).rows[0];
   if (guard.locked) {
-    await logAttempt(db, hash, "locked", "OTP_LOCKED", guard.failures);
+    await logAttempt(
+      db,
+      hash,
+      "locked",
+      "OTP_LOCKED",
+      guard.failures,
+      clientIp,
+    );
     return lockError(guard.locked_until);
   }
   const reset = await db.query(
@@ -68,7 +77,14 @@ export async function attemptPublicElectionJoin(
     await db.query("ROLLBACK TO SAVEPOINT public_election_join");
     await db.query("RELEASE SAVEPOINT public_election_join");
     if (error instanceof HttpError && error.code === "DEVICE_ALREADY_JOINED") {
-      await logAttempt(db, hash, "duplicate_device", error.code, failures);
+      await logAttempt(
+        db,
+        hash,
+        "duplicate_device",
+        error.code,
+        failures,
+        clientIp,
+      );
       return error;
     }
     const invalid =
@@ -90,7 +106,7 @@ export async function attemptPublicElectionJoin(
     ).rows[0];
     const reason =
       error instanceof HttpError ? error.code! : "INVALID_OTP_FORMAT";
-    await logAttempt(db, hash, "invalid", reason, updated.failures);
+    await logAttempt(db, hash, "invalid", reason, updated.failures, clientIp);
     if (updated.failures >= 3) {
       return lockError(updated.locked_until);
     }
@@ -105,7 +121,7 @@ export async function attemptPublicElectionJoin(
     "UPDATE church.election_public_join_guards SET failures=0,locked_until=NULL,updated_at=now() WHERE browser_hash=$1",
     [hash],
   );
-  await logAttempt(db, hash, "accepted", "OTP_ACCEPTED", 0);
+  await logAttempt(db, hash, "accepted", "OTP_ACCEPTED", 0, clientIp);
   return result;
 }
 export async function getDeviceLockStatus(

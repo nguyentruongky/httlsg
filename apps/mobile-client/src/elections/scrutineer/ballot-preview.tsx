@@ -13,7 +13,7 @@ export function BallotPreview({
   const over = candidates.length > MAX_ELECTION_SELECTIONS;
   return (
     <section
-      className={`${entryPanel} flex h-[clamp(20rem,45dvh,32rem)] min-h-0 min-w-0 flex-col overflow-hidden p-4 sm:p-6 lg:h-full`}
+      className={`${entryPanel} flex min-h-0 min-w-0 flex-col lg:overflow-hidden p-4 sm:p-6 lg:h-full`}
       aria-labelledby="ballot-preview"
     >
       <header className="shrink-0 flex flex-wrap items-center justify-between gap-3 border-b border-[#e4e2da] pb-5">
@@ -21,15 +21,12 @@ export function BallotPreview({
           id="ballot-preview"
           className="break-all font-mono text-sm font-bold sm:text-base"
         >
-          Phiếu tiếp theo
+          Ứng viên đang chọn
         </h2>
         <strong className={`tabular-nums ${over ? "text-red-700" : ""}`}>
           {candidates.length} / {MAX_ELECTION_SELECTIONS}
         </strong>
       </header>
-      <p className="mt-2 shrink-0 text-xs text-[#929087]">
-        Số phiếu được cấp sau khi lưu và đồng bộ.
-      </p>
       {over && (
         <p
           role="alert"
@@ -40,17 +37,13 @@ export function BallotPreview({
         </p>
       )}
       {!candidates.length ? (
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-2 py-6 text-center">
-          <p className="text-lg font-medium text-[#60605a]">
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center lg:overflow-y-auto px-2 py-6 text-center">
+          <p className="text-lg text-[#60605a]">
             Chưa chọn ứng viên nào cho phiếu này
-          </p>
-          <p className="mt-2 max-w-lg text-sm leading-relaxed text-[#929087] sm:text-base">
-            Nhấp vào tên bên trái, gõ -vị trí + Enter, hoặc bấm{" "}
-            <strong>Phiếu trắng</strong> bên dưới.
           </p>
         </div>
       ) : (
-        <ul className="min-h-0 flex-1 divide-y divide-[#eeece5] overflow-y-auto overscroll-contain">
+        <ul className="min-h-0 flex-1 divide-y divide-[#eeece5] lg:overflow-y-auto lg:overscroll-contain">
           {candidates.map((candidate) => (
             <li
               key={candidate.id}

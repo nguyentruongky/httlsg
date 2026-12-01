@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { electionSearch, MAX_ELECTION_SELECTIONS } from "./elections";
 
-export const PUBLIC_ELECTION_POLL_MS = 5000;
+// Temporarily disabled polling - set to 24 hours to effectively disable
+export const PUBLIC_ELECTION_POLL_MS = 24 * 60 * 60 * 1000;
 export const PUBLIC_LOCATION_MAX_AGE_MS = 15 * 60 * 1000;
 export const PUBLIC_LOCATION_CHALLENGE_MS = 2 * 60 * 1000;
 export const PUBLIC_DEFAULT_RADIUS_METERS = 150;

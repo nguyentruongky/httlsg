@@ -489,6 +489,11 @@ export async function electionDispatch(
     }
   }
   if (resource === "rounds") {
+    if (action === "verify-otp" && method === "POST") {
+      const { verifyScrutineerOtp } =
+        await import("./election-otp-verification");
+      return verifyScrutineerOtp(db, actor, input, id);
+    }
     const round = await getRound(db, actor, id, false, method !== "GET");
     if (action === "candidates") {
       if (!electionAdmin(actor) && round.status !== "open")

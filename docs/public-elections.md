@@ -1,5 +1,14 @@
 # Public election voting
 
+Join-attempt IP logging requires migration **069**
+(`069_public_election_join_ip.sql`), registered in `scripts/database.ts`.
+Run `npm run db:migrate` against the API database before deploying IP logging.
+The earlier `066_public_election_join_ip.sql` collided with election phases and
+was not registered, leaving `client_ip` absent and causing PostgreSQL `42703`
+(HTTP 503) when join attempts were logged. Migration 069 adds the nullable
+`inet` column and index, including when version 066 is already recorded or the
+IP schema was previously applied by hand. It preserves existing join records.
+
 Voters enter at `/vote`, without a staff account, using an exact six-digit OTP. QR scanning and QR invite links are currently disabled; the join API accepts only OTP credentials. Old QR links show a prompt to enter an OTP instead. `/vote/:sessionId` restores an existing browser admission after refresh; knowing that URL alone does not grant access.
 
 Each OTP is single-use: the first successful join atomically claims it for one browser. Another browser receives `OTP_ALREADY_USED`; retries from the original browser recover its existing admission. Saving new session credentials resets consumption. In `NODE_ENV=development`, `123456` resolves the enabled public session even if its stored PIN was generated before this default existed. If several sessions are enabled, set `PUBLIC_ELECTION_DEV_ID` to the intended election ID. An administrator must configure and enable a public session with its actual location first; missing configuration produces an explicit setup error. Election status, location verification, and single-use checks still apply. Production never accepts this development shortcut and always generates random PINs. Migration 056 retires previously shared credentials with existing admissions until an organizer generates fresh ones; it preserves existing admissions and ballots.

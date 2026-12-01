@@ -63,7 +63,7 @@ export function PublicJoinCard({
   return (
     <section
       aria-busy={busy}
-      className="mx-auto w-full max-w-md space-y-6 rounded-2xl border border-[#e6e4dd] bg-white p-5 sm:p-7"
+      className="mx-auto w-full max-w-md space-y-6 rounded-2xl border border-[#e6e4dd] bg-white pt-5 sm:pt-7 px-5 sm:px-7 pb-3 sm:pb-4"
     >
       <div>
         <h1 className="text-2xl font-bold">Tham gia bầu cử</h1>
@@ -89,6 +89,9 @@ export function PublicJoinCard({
         <Input
           value={pin}
           onChange={(event) => changePin(event.target.value)}
+          onFocus={() => {
+            if (error && pin) setPin("");
+          }}
           disabled={busy || localDeviceLocked}
           inputMode="numeric"
           autoComplete="one-time-code"

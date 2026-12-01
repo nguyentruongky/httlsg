@@ -12,9 +12,9 @@
     "semantic_hash": ""
   },
   "apps/mobile-client/public/sw.js": {
-    "mtime": 1796075935.4366279,
-    "seen": 1796076029.326061,
-    "ast_hash": "e424294a9cde96d23055ac5da70b66be",
+    "mtime": 1796136249.303318,
+    "seen": 1796136504.8813472,
+    "ast_hash": "edef93078aa2f0adcab3fca3fda86bb1",
     "semantic_hash": ""
   },
   "apps/mobile-client/src/account-credentials.tsx": {
@@ -1482,8 +1482,8 @@
     "semantic_hash": ""
   },
   "apps/web-admin/next-env.d.ts": {
-    "mtime": 1796076026.2532918,
-    "seen": 1796076029.3422852,
+    "mtime": 1796136502.2249105,
+    "seen": 1796136504.895775,
     "ast_hash": "8195d2c60ce847a459ae9d308d6a5724",
     "semantic_hash": ""
   },
@@ -1506,9 +1506,9 @@
     "semantic_hash": ""
   },
   "apps/web-admin/public/pwa/sw.js": {
-    "mtime": 1796075935.4036396,
-    "seen": 1796076029.342349,
-    "ast_hash": "9ace249cc2406e758c290bd1ba7ec382",
+    "mtime": 1796136249.2724886,
+    "seen": 1796136504.895835,
+    "ast_hash": "6807234dd2bdd117f0694cf753dcbb66",
     "semantic_hash": ""
   },
   "apps/web-admin/service.mjs": {
@@ -1932,9 +1932,9 @@
     "semantic_hash": ""
   },
   "scripts/database.ts": {
-    "mtime": 1795553263.2017503,
-    "seen": 1795553464.332084,
-    "ast_hash": "d25db19e182ce3fe030d051c3e3d92dc",
+    "mtime": 1796121028.7717175,
+    "seen": 1796121037.5110028,
+    "ast_hash": "aaeec560d0d988a74c3075e421a0f117",
     "semantic_hash": ""
   },
   "scripts/dev.mjs": {
@@ -2028,8 +2028,8 @@
     "semantic_hash": ""
   },
   "apps/mobile-client/public/pwa/offline.html": {
-    "mtime": 1796075935.4370062,
-    "seen": 1796076029.345197,
+    "mtime": 1796136249.303512,
+    "seen": 1796136504.8982332,
     "ast_hash": "6124d86d28d45fe0e1165661fc90f320",
     "semantic_hash": ""
   },
@@ -2040,8 +2040,8 @@
     "semantic_hash": ""
   },
   "apps/web-admin/public/pwa/offline.html": {
-    "mtime": 1796075935.404024,
-    "seen": 1796076029.345272,
+    "mtime": 1796136249.2727,
+    "seen": 1796136504.898305,
     "ast_hash": "6124d86d28d45fe0e1165661fc90f320",
     "semantic_hash": ""
   },
@@ -2130,50 +2130,50 @@
     "semantic_hash": ""
   },
   "apps/mobile-client/public/pwa/apple-touch-icon.png": {
-    "mtime": 1796075935.4258766,
-    "seen": 1796076029.345705,
+    "mtime": 1796136249.2942832,
+    "seen": 1796136504.8987598,
     "ast_hash": "75b8d4fec92ca4320e5e09bc854e14bc",
     "semantic_hash": ""
   },
   "apps/mobile-client/public/pwa/icon-192.png": {
-    "mtime": 1796075935.4091506,
-    "seen": 1796076029.345707,
+    "mtime": 1796136249.277681,
+    "seen": 1796136504.898761,
     "ast_hash": "30465a49481ac27eac83effcd98a3054",
     "semantic_hash": ""
   },
   "apps/mobile-client/public/pwa/icon-512.png": {
-    "mtime": 1796075935.4213152,
-    "seen": 1796076029.3457081,
+    "mtime": 1796136249.2900977,
+    "seen": 1796136504.898762,
     "ast_hash": "7d639e0303705d2b0fc64f1ece8b8660",
     "semantic_hash": ""
   },
   "apps/mobile-client/public/pwa/maskable-512.png": {
-    "mtime": 1796075935.4364796,
-    "seen": 1796076029.345709,
+    "mtime": 1796136249.3030586,
+    "seen": 1796136504.898763,
     "ast_hash": "0aeca46068b75a2de770112465e6c114",
     "semantic_hash": ""
   },
   "apps/web-admin/public/pwa/apple-touch-icon.png": {
-    "mtime": 1796075935.394086,
-    "seen": 1796076029.34571,
+    "mtime": 1796136249.2629235,
+    "seen": 1796136504.898763,
     "ast_hash": "75b8d4fec92ca4320e5e09bc854e14bc",
     "semantic_hash": ""
   },
   "apps/web-admin/public/pwa/icon-192.png": {
-    "mtime": 1796075935.3768892,
-    "seen": 1796076029.345711,
+    "mtime": 1796136249.245624,
+    "seen": 1796136504.8987641,
     "ast_hash": "30465a49481ac27eac83effcd98a3054",
     "semantic_hash": ""
   },
   "apps/web-admin/public/pwa/icon-512.png": {
-    "mtime": 1796075935.3893821,
-    "seen": 1796076029.3457122,
+    "mtime": 1796136249.258577,
+    "seen": 1796136504.898765,
     "ast_hash": "7d639e0303705d2b0fc64f1ece8b8660",
     "semantic_hash": ""
   },
   "apps/web-admin/public/pwa/maskable-512.png": {
-    "mtime": 1796075935.403146,
-    "seen": 1796076029.345713,
+    "mtime": 1796136249.2719994,
+    "seen": 1796136504.898766,
     "ast_hash": "0aeca46068b75a2de770112465e6c114",
     "semantic_hash": ""
   },
@@ -2448,9 +2448,9 @@
     "semantic_hash": ""
   },
   "apps/mobile-client/src/page-error-boundary.tsx": {
-    "mtime": 1795697825.2946541,
-    "seen": 1795703873.801285,
-    "ast_hash": "39b54397b102fe65f40f3192cd9b9d43",
+    "mtime": 1796079389.5633554,
+    "seen": 1796121037.501757,
+    "ast_hash": "c6a3a42413d5aca9859b1ad456282be7",
     "semantic_hash": ""
   },
   "apps/mobile-client/src/page-loading.tsx": {
@@ -2766,9 +2766,9 @@
     "semantic_hash": ""
   },
   "apps/web-admin/lib/server/election-api.ts": {
-    "mtime": 1795707421.0148504,
-    "seen": 1795730174.430301,
-    "ast_hash": "3c35ece8c7b37ca13c11456b2211e478",
+    "mtime": 1796139786.8321757,
+    "seen": 1796139809.810862,
+    "ast_hash": "24eac36b649c664b1b77bf2570849e2e",
     "semantic_hash": ""
   },
   "apps/web-admin/lib/server/election-backup.ts": {
@@ -2784,9 +2784,9 @@
     "semantic_hash": ""
   },
   "apps/web-admin/lib/server/elections.ts": {
-    "mtime": 1795707611.7150097,
-    "seen": 1795730174.43068,
-    "ast_hash": "fdbb3f5d9eaa9f098cc64f21148ba136",
+    "mtime": 1796139787.5673177,
+    "seen": 1796139809.811291,
+    "ast_hash": "10844ab4d418a70164e48351d4fb6fc7",
     "semantic_hash": ""
   },
   "packages/core/src/elections.ts": {
@@ -2802,9 +2802,9 @@
     "semantic_hash": ""
   },
   "docs/election.md": {
-    "mtime": 1795725757.5140755,
-    "seen": 1795730174.434287,
-    "ast_hash": "be0b1dc9b4f68f1c5a8c50b52fb65b4c",
+    "mtime": 1796140474.974545,
+    "seen": 1796140477.174022,
+    "ast_hash": "f7bd8c5adf5e466f3f41b63ed5592510",
     "semantic_hash": ""
   },
   "apps/mobile-client/src/elections/candidate-manager.tsx": {
@@ -2838,9 +2838,9 @@
     "semantic_hash": ""
   },
   "apps/mobile-client/src/elections/scrutineer-page.tsx": {
-    "mtime": 1795552412.2371392,
-    "seen": 1795552608.5878952,
-    "ast_hash": "8caa9f3f602db0ae7c8d04d042be4c39",
+    "mtime": 1796140456.1365654,
+    "seen": 1796140477.159691,
+    "ast_hash": "210755e18930af3e3126ddc8fc0f32e4",
     "semantic_hash": ""
   },
   "docs/database-performance.md": {
@@ -2862,21 +2862,21 @@
     "semantic_hash": ""
   },
   "apps/mobile-client/src/elections/scrutineer/ballot-actions.tsx": {
-    "mtime": 1795452899.6023052,
-    "seen": 1795453129.460916,
-    "ast_hash": "15e4d2edb0ea84a04018afe587520edf",
+    "mtime": 1796140457.2162604,
+    "seen": 1796140477.159692,
+    "ast_hash": "a8e307f30dca5919e65b9fe2998d32ed",
     "semantic_hash": ""
   },
   "apps/mobile-client/src/elections/scrutineer/ballot-preview.tsx": {
-    "mtime": 1795453474.030249,
-    "seen": 1795453487.4893079,
-    "ast_hash": "2017552f47a622bc5907dd038f247861",
+    "mtime": 1796140456.1353908,
+    "seen": 1796140477.159693,
+    "ast_hash": "337f5d596ac4bd2e70eeb328fb5f70f7",
     "semantic_hash": ""
   },
   "apps/mobile-client/src/elections/scrutineer/candidate-results.tsx": {
-    "mtime": 1795738560.5652401,
-    "seen": 1795757695.867127,
-    "ast_hash": "fa19b8871263a225ef78ce60ac45f527",
+    "mtime": 1796140456.1350832,
+    "seen": 1796140477.1596942,
+    "ast_hash": "5690eb77ea1b013253f8be2d06123b9d",
     "semantic_hash": ""
   },
   "apps/mobile-client/src/elections/scrutineer/entry-search.tsx": {
@@ -2886,9 +2886,9 @@
     "semantic_hash": ""
   },
   "apps/mobile-client/src/elections/scrutineer/entry-types.ts": {
-    "mtime": 1795726993.5582747,
-    "seen": 1795730174.422604,
-    "ast_hash": "944bda1215db42f0d9a068efac4e8b4c",
+    "mtime": 1796077574.0609791,
+    "seen": 1796121037.4999008,
+    "ast_hash": "f9d54624a88003e5b5228ebece5a0d64",
     "semantic_hash": ""
   },
   "apps/mobile-client/src/elections/scrutineer/scrutineer-header.tsx": {
@@ -2898,9 +2898,9 @@
     "semantic_hash": ""
   },
   "apps/mobile-client/src/elections/scrutineer/scrutineer-navigation.tsx": {
-    "mtime": 1795760224.1281877,
-    "seen": 1795760259.496125,
-    "ast_hash": "747b7bc7c7898f7348a0ea88deb87da9",
+    "mtime": 1796137177.2320116,
+    "seen": 1796137402.444486,
+    "ast_hash": "b339a023be936742783a782d9cf01109",
     "semantic_hash": ""
   },
   "apps/mobile-client/src/elections/scrutineer/styles.ts": {
@@ -2922,9 +2922,9 @@
     "semantic_hash": ""
   },
   "apps/mobile-client/src/elections/scrutineer/use-ticket-entry.ts": {
-    "mtime": 1795552353.833353,
-    "seen": 1795552608.58824,
-    "ast_hash": "91b6d561f131facb322f872943b1f365",
+    "mtime": 1796077745.524,
+    "seen": 1796121037.500142,
+    "ast_hash": "0e9414c35949b1e4815f931c68567114",
     "semantic_hash": ""
   },
   "apps/mobile-client/src/elections/scrutineer/entry-command.ts": {
@@ -3072,9 +3072,9 @@
     "semantic_hash": ""
   },
   "apps/mobile-client/src/elections/public/join-card.tsx": {
-    "mtime": 1796075595.0866277,
-    "seen": 1796075604.423834,
-    "ast_hash": "317094016defd1adfbb1a5bc0bf2267c",
+    "mtime": 1796136978.5864158,
+    "seen": 1796137402.443541,
+    "ast_hash": "76522aeb5c0bc328f51658387b80540b",
     "semantic_hash": ""
   },
   "apps/mobile-client/src/elections/public/location-card.tsx": {
@@ -3120,9 +3120,9 @@
     "semantic_hash": ""
   },
   "apps/mobile-client/src/elections/public/session-lobby.tsx": {
-    "mtime": 1795552494.6925297,
-    "seen": 1795552608.587764,
-    "ast_hash": "5d6967eef05e1551267f8c5a82c6427d",
+    "mtime": 1796121962.6434329,
+    "seen": 1796124570.4442382,
+    "ast_hash": "010742a9a2c0f3cfad6b7a4918426e07",
     "semantic_hash": ""
   },
   "apps/mobile-client/src/elections/public/use-public-election.ts": {
@@ -3144,9 +3144,9 @@
     "semantic_hash": ""
   },
   "apps/web-admin/lib/server/public-election/api.ts": {
-    "mtime": 1796075522.7377684,
-    "seen": 1796075534.53121,
-    "ast_hash": "afefabed53e50d2527f683054dddf404",
+    "mtime": 1796076524.0994532,
+    "seen": 1796121037.508301,
+    "ast_hash": "329c39a10cb9291f1a0e08ce090b7927",
     "semantic_hash": ""
   },
   "apps/web-admin/lib/server/public-election/credentials.ts": {
@@ -3174,15 +3174,15 @@
     "semantic_hash": ""
   },
   "packages/core/src/public-election.ts": {
-    "mtime": 1796075522.763719,
-    "seen": 1796075534.53264,
-    "ast_hash": "dcc7d1c12815467c5b9e0b332e8d6eab",
+    "mtime": 1796134515.1892226,
+    "seen": 1796136217.125293,
+    "ast_hash": "c8bdce92e1a70fca93399b1d58bc51fb",
     "semantic_hash": ""
   },
   "docs/public-elections.md": {
-    "mtime": 1796075522.2156794,
-    "seen": 1796075534.534231,
-    "ast_hash": "641f73f4d9d91c75aae1b7288ebe0718",
+    "mtime": 1796121043.73092,
+    "seen": 1796124570.456647,
+    "ast_hash": "29160dcde19cf3ab5975ac47dafce5a7",
     "semantic_hash": ""
   },
   "apps/web-admin/lib/server/public-election/development-pin.ts": {
@@ -3510,9 +3510,9 @@
     "semantic_hash": ""
   },
   "apps/web-admin/lib/server/public-election/join-security.ts": {
-    "mtime": 1796075522.7512605,
-    "seen": 1796075534.5312908,
-    "ast_hash": "b219dbafafa5087650bec2d230a993f0",
+    "mtime": 1796137020.1616478,
+    "seen": 1796137402.451064,
+    "ast_hash": "4d75ccd3491c3ab29e6dfba67a517de8",
     "semantic_hash": ""
   },
   "apps/mobile-client/src/elections/polling.ts": {
@@ -3588,8 +3588,8 @@
     "semantic_hash": ""
   },
   "apps/mobile-client/src/elections/bottom-nav.tsx": {
-    "mtime": 1795760223.9241714,
-    "seen": 1795760259.493902,
+    "mtime": 1796137116.6411672,
+    "seen": 1796137402.441963,
     "ast_hash": "17f2b927cf1ee37550e75b1441c3802a",
     "semantic_hash": ""
   },
@@ -3630,8 +3630,8 @@
     "semantic_hash": ""
   },
   "apps/mobile-client/src/elections/components/ElectionPageBottomNav.tsx": {
-    "mtime": 1795760223.9452646,
-    "seen": 1795760259.4940622,
+    "mtime": 1796137139.9575949,
+    "seen": 1796137402.4421,
     "ast_hash": "90f675520d9260ff5f8a661cad7b02c2",
     "semantic_hash": ""
   },
@@ -3957,6 +3957,36 @@
     "mtime": 1795528320.8530214,
     "seen": 1796075534.533386,
     "ast_hash": "0006db1bb28cad5b96b914e9ae02775b",
+    "semantic_hash": ""
+  },
+  "apps/mobile-client/src/elections/scrutineer/mode-selector.tsx": {
+    "mtime": 1796124576.6270783,
+    "seen": 1796136217.115665,
+    "ast_hash": "163d51bff2322bd07c075779e0b860b5",
+    "semantic_hash": ""
+  },
+  "apps/mobile-client/src/elections/scrutineer/qr-entry.tsx": {
+    "mtime": 1796140456.1358628,
+    "seen": 1796140477.159987,
+    "ast_hash": "320eccf8fc206d54f4f721892048d006",
+    "semantic_hash": ""
+  },
+  "apps/mobile-client/src/elections/scrutineer/qr-scanner.tsx": {
+    "mtime": 1796140032.9539833,
+    "seen": 1796140038.968062,
+    "ast_hash": "e55d36c5a161c676b713952242cb764d",
+    "semantic_hash": ""
+  },
+  "apps/mobile-client/src/elections/scrutineer/otp-api.ts": {
+    "mtime": 1796139787.5763063,
+    "seen": 1796139809.8028002,
+    "ast_hash": "dd6e11c524613fcb2e1876c885ac1ef8",
+    "semantic_hash": ""
+  },
+  "apps/web-admin/lib/server/election-otp-verification.ts": {
+    "mtime": 1796140001.4865706,
+    "seen": 1796140038.980351,
+    "ast_hash": "1a0422a694fb3088ee696828665062b8",
     "semantic_hash": ""
   },
   "package-lock.json": {

@@ -5,4 +5,5 @@ export type EntryProps = {
   run: (fn: () => Promise<unknown>) => Promise<void>;
   standalone?: boolean;
   electionType?: "church" | "department";
+  onModeChange?: () => void;
 };

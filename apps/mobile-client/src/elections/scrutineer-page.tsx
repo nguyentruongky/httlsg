@@ -25,6 +25,8 @@ import { Clock3, Printer } from "lucide-react";
 import { navigateClient } from "../client-router";
 import { Tickets } from "./election-page";
 import { TicketEntry } from "./scrutineer/ticket-entry";
+import { ScrutineerModeSelector } from "./scrutineer/mode-selector";
+import { ScrutineerQrEntry } from "./scrutineer/qr-entry";
 import { localMeta } from "./local-election";
 type AssignedResponse = { rounds: AssignedElectionRound[] };
 export function ScrutineerPage({
@@ -43,6 +45,15 @@ export function ScrutineerPage({
   const [error, setError] = useState("");
   const [offline, setOffline] = useState(false);
   const [tab, setTab] = useState<"entry" | "tickets">("entry");
+  const [entryMode, setEntryMode] = useState<"selector" | "manual" | "qr">(
+    () => {
+      if (typeof navigator === "undefined") return "manual";
+      const mobile =
+        /iPad|iPhone|iPod|Android/i.test(navigator.userAgent) ||
+        (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      return mobile ? "qr" : "manual";
+    },
+  );
   const selectedRound = useRef(selected);
   selectedRound.current = selected;
   const requested = useRef({ roundId, electionId });
@@ -181,27 +192,47 @@ export function ScrutineerPage({
   }, [round, electionId, run, backup, toast]);
   const entryLayout =
     Boolean(round && canCheckElection(round)) && tab === "entry";
+  const showModeSelector =
+    Boolean(round && canCheckElection(round)) &&
+    tab === "entry" &&
+    entryMode === "selector";
+  const showManualEntry =
+    Boolean(round && canCheckElection(round)) &&
+    tab === "entry" &&
+    entryMode === "manual";
+  const showQrEntry =
+    Boolean(round && canCheckElection(round)) &&
+    tab === "entry" &&
+    entryMode === "qr";
+  const handleModeSelect = (mode: "manual" | "qr") => {
+    setEntryMode(mode);
+  };
+  const handleBackToModeSelector = () => {
+    setEntryMode("selector");
+  };
   if (!user || !electionAccess(user))
     return <p role="alert">Bạn không có quyền kiểm phiếu.</p>;
   return (
     <main
-      className={`min-h-screen bg-[#f8f7f3] px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-6 text-[#20211d] sm:px-8 sm:pt-10 ${entryLayout ? "lg:h-[calc(100dvh-var(--offline-banner-height))] lg:min-h-0 lg:overflow-hidden" : ""}`}
+      className={`bg-[#f8f7f3] px-4 text-[#20211d] sm:px-8 ${showQrEntry ? "min-h-[calc(100dvh-var(--offline-banner-height))] lg:h-[calc(100dvh-var(--offline-banner-height))] lg:min-h-0 lg:overflow-hidden pb-[calc(5rem+env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))]" : `min-h-screen pb-[calc(7rem+env(safe-area-inset-bottom))] pt-6 sm:pt-10 ${entryLayout ? "lg:h-[calc(100dvh-var(--offline-banner-height))] lg:min-h-0 lg:overflow-hidden" : ""}`}`}
     >
       <div
-        className={`mx-auto max-w-360 space-y-6 ${entryLayout ? "lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:gap-6 lg:space-y-0" : ""}`}
+        className={`mx-auto max-w-360 space-y-6 ${showQrEntry ? "flex min-h-0 flex-col gap-3 space-y-0 lg:h-full" : entryLayout ? "lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:gap-6 lg:space-y-0" : ""}`}
       >
-        <ScrutineerHeader
-          name={user.name}
-          round={round}
-          onExport={exportFile}
-          exporting={exporting}
-        />
+        {tab !== "entry" && (
+          <ScrutineerHeader
+            name={user.name}
+            round={round}
+            onExport={exportFile}
+            exporting={exporting}
+          />
+        )}
         {round && (round.status !== "open" || offline) && (
           <Button variant="outline" onClick={() => void reload.current()}>
             Làm mới trạng thái
           </Button>
         )}
-        {error && (
+        {error && !showQrEntry && (
           <div
             role="alert"
             className="space-y-2 rounded-xl border border-destructive/30 p-3 text-destructive"
@@ -309,13 +340,30 @@ export function ScrutineerPage({
                   </section>
                 )}
                 {canCheckElection(round) && tab === "entry" ? (
-                  <TicketEntry
-                    key={`${user.id}:${round.id}`}
-                    round={round}
-                    user={user}
-                    run={run}
-                    standalone
-                  />
+                  showModeSelector ? (
+                    <ScrutineerModeSelector
+                      key={`${user.id}:${round.id}:selector`}
+                      round={round}
+                      onSelectMode={handleModeSelect}
+                    />
+                  ) : showManualEntry ? (
+                    <TicketEntry
+                      key={`${user.id}:${round.id}:manual`}
+                      round={round}
+                      user={user}
+                      run={run}
+                      standalone
+                      onModeChange={handleBackToModeSelector}
+                    />
+                  ) : showQrEntry ? (
+                    <ScrutineerQrEntry
+                      key={`${user.id}:${round.id}:qr`}
+                      round={round}
+                      user={user}
+                      run={run}
+                      onModeChange={handleBackToModeSelector}
+                    />
+                  ) : null
                 ) : (
                   <Tickets
                     key={`${user.id}:${round.id}`}

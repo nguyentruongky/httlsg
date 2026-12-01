@@ -426,3 +426,27 @@ An encrypted pre-migration backup was authenticated and its PostgreSQL catalogue
 verified; migration records and new schema columns were confirmed after commit.
 Implementation validation was workspace typechecking and source review; no automated
 or manual application tests were run.
+
+### Scrutineer OTP verification
+
+On `/client/elections/:electionId`, both QR scans and the **Nhập mã OTP** dialog
+verify the code through `POST /api/rounds/:roundId/verify-otp` with `{code}`.
+The server requires election access, assignment (or election administrator access),
+and an active manual checking phase. It checks the six-digit code against only
+the current election's generated OTP list, without returning that list. Unknown
+codes return `OTP_INVALID`; codes with a consumption timestamp or browser binding
+return `OTP_ALREADY_USED`. The dialog keeps the input visible on failure and
+advances only after successful verification. Entering, pasting, or autofilling six
+digits automatically starts verification; a failed attempt keeps its error visible
+until the input changes or the operator retries. Verification requires a connection
+and does not reserve or consume the OTP; ticket saving and public admission retain
+their existing behavior.
+
+The server check lives in `lib/server/election-otp-verification.ts`; the mobile
+request and QR URL normalization live in `scrutineer/otp-api.ts`.
+
+On mobile, manual and QR ballot entry use the workspace page as the single scroll
+container. Candidate and selected-candidate panels grow with their contents; desktop
+retains bounded, independently scrolling panels. Both entry modes use
+`scrutineer/ballot-actions.tsx` for the three compact, single-row mobile actions.
+Keyboard shortcut labels remain visible on desktop.

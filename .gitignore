@@ -11,3 +11,5 @@ dist/
 __pycache__/
 .prisma-composer/
 .alchemy/
+
+.DS_Store

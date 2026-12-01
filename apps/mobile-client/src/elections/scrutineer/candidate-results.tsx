@@ -21,7 +21,7 @@ export function CandidateResults({
   }, [scrollResetKey]);
   return (
     <section
-      className={`${entryPanel} flex h-[clamp(20rem,45dvh,32rem)] min-h-0 min-w-0 flex-col overflow-hidden p-4 sm:p-6 lg:h-full`}
+      className={`${entryPanel} flex min-h-0 min-w-0 flex-col lg:overflow-hidden p-4 sm:p-6 lg:h-full`}
       aria-labelledby="found-candidates"
     >
       <header className="shrink-0 mb-2 flex items-center justify-between gap-3 border-b border-[#e4e2da] pb-5">
@@ -31,7 +31,7 @@ export function CandidateResults({
       </header>
       <div
         ref={list}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+        className="min-h-0 flex-1 lg:overflow-y-auto lg:overscroll-contain"
       >
         {candidates.map((candidate, index) => {
           const checked = selected.includes(candidate.id);

@@ -18,6 +18,9 @@ import { publicElectionConnection } from "./connection";
 export async function publicElectionApi(request: Request, path: string[]) {
   const browser = publicBrowserCredential(request);
   const deviceId = getDeviceIdentifier(request);
+  const ip = (request.headers.get("x-forwarded-for") ?? "local")
+    .split(",")[0]
+    .trim();
   let issueCookie = false;
   try {
     const [id, action = ""] = path;
@@ -45,9 +48,6 @@ export async function publicElectionApi(request: Request, path: string[]) {
         request.headers.get("sec-fetch-site") === "cross-site"
       )
         throw new HttpError(403, "Nguồn yêu cầu không hợp lệ.");
-      const ip = (request.headers.get("x-forwarded-for") ?? "local")
-        .split(",")[0]
-        .trim();
       if (action === "connection") {
         await rateLimit(
           `public-election-connection:${publicCredentialHash("voter", browser)}`,
@@ -96,7 +96,7 @@ export async function publicElectionApi(request: Request, path: string[]) {
       action === "connection"
         ? publicElectionConnection(db, browser, id, input)
         : id === "join"
-          ? attemptPublicElectionJoin(db, browser, input, deviceId)
+          ? attemptPublicElectionJoin(db, browser, input, deviceId, ip)
           : publicElectionAction(
               db,
               browser,

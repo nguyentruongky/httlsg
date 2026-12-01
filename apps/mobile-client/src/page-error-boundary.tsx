@@ -1,4 +1,8 @@
+"use client";
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import { Button } from "@org/ui";
+import { Card } from "@org/ui";
+import { AlertCircle, RefreshCw, LoaderCircle } from "lucide-react";
 
 export class PageErrorBoundary extends Component<
   {
@@ -47,27 +51,38 @@ export class PageErrorBoundary extends Component<
   render() {
     if (this.state.recovering)
       return (
-        <p
-          role="status"
-          className="p-6 text-center text-sm text-muted-foreground"
-        >
-          Đang tải trang…
-        </p>
+        <div role="status" className="mx-auto max-w-md p-6 text-center">
+          <LoaderCircle size={24} className="mx-auto animate-spin text-primary" aria-hidden="true" />
+          <p className="mt-4 text-sm text-muted-foreground">Đang tải lại trang…</p>
+        </div>
       );
     if (!this.state.failed) return this.props.children;
     return (
-      <section role="alert" className="mx-auto max-w-md space-y-3 p-6">
-        <h1 className="text-lg font-semibold">Không thể tải trang</h1>
-        <p className="text-sm text-muted-foreground">Vui lòng thử tải lại.</p>
-        <button
-          type="button"
-          className="min-h-11 rounded-lg bg-primary px-4 py-2 text-primary-foreground"
-          onClick={() =>
-            this.props.reload ? window.location.reload() : this.recover()
-          }
-        >
-          Thử lại
-        </button>
+      <section role="alert" className="mx-auto max-w-md p-4" aria-labelledby="page-error-title">
+        <Card className="p-6">
+          <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-destructive/10" aria-hidden="true">
+            <AlertCircle size={28} className="text-destructive" strokeWidth={1.8} />
+          </div>
+          <div className="mt-5 text-center space-y-2">
+            <h1 id="page-error-title" className="text-lg font-semibold tracking-tight">
+              Không thể tải trang
+            </h1>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              Đã xảy ra lỗi khi hiển thị trang này. Vui lòng thử tải lại.
+            </p>
+          </div>
+          <Button
+            type="button"
+            size="touch"
+            className="mt-6 w-full rounded-xl"
+            onClick={() =>
+              this.props.reload ? window.location.reload() : this.recover()
+            }
+          >
+            <RefreshCw size={18} className="mr-2" aria-hidden="true" />
+            Thử lại
+          </Button>
+        </Card>
       </section>
     );
   }
