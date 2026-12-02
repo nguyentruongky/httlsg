@@ -11,11 +11,12 @@ import {
 import { electionDispatch, getRound } from "./elections";
 import { electionReport } from "./election-reports";
 import { reconcileElectionBackup } from "./election-backup";
+import { downloadCandidateTemplate } from "./election-candidates";
 export async function electionApi(request: Request, path: string[]) {
   try {
     const route = path.join("/");
     const getRoute =
-      /^(elections(?:\/\d+(?:\/(?:audit|candidates|candidate-search|scrutineers|public-session|public-otps))?)?|rounds\/assigned|rounds\/\d+\/(?:candidates|tickets|results(?:\/export)?|my-report|team-report))$/.test(
+      /^(elections(?:\/\d+(?:\/(?:audit|candidates|template|candidate-search|scrutineers|public-session|public-otps))?)?|rounds\/assigned|rounds\/\d+\/(?:candidates|tickets|results(?:\/export)?|my-report|team-report))$/.test(
         route,
       );
     const postRoute =
@@ -60,6 +61,17 @@ export async function electionApi(request: Request, path: string[]) {
             Number(rawId),
             input,
             request,
+          );
+        if (
+          resource === "elections" &&
+          action === "candidates" &&
+          path[3] === "template" &&
+          !write
+        )
+          return downloadCandidateTemplate(
+            db,
+            actor,
+            z.coerce.number().int().positive().parse(rawId),
           );
         if (resource === "rounds" && action === "team-report" && !write) {
           const format = z.enum(["xlsx", "docx", "html"]).parse(input.format);
@@ -164,7 +176,9 @@ export async function electionApi(request: Request, path: string[]) {
                 ? "text/html; charset=utf-8"
                 : value.format === "docx"
                   ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                  : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                  : value.format === "csv"
+                    ? "text/csv; charset=utf-8"
+                    : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
           "Content-Disposition": attachmentDisposition(value.filename),
           "Cache-Control": "private, no-store",
         },

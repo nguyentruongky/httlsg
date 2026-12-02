@@ -264,23 +264,22 @@ export function LocationSettingsForm({
               }));
               setError("");
             }}
+            rightAction={
+              <Button
+                type="button"
+                variant="outline"
+                disabled={disabled}
+                onClick={() => locate()}
+                className="rounded-xl border bg-transparent p-6 text-[#2F5D44] hover:bg-[#E8F0EA] disabled:opacity-50"
+              >
+                <LocateFixed size={16} />
+                <span className="hidden sm:inline-block">
+                  {locating ? "Đang lấy vị trí…" : "Dùng vị trí hiện tại"}
+                </span>
+              </Button>
+            }
           />
           {valid && <VenuePreview value={form} saved={false} />}
-          <div className="flex items-center gap-3 text-sm text-[#5E5C55]">
-            <span className="h-px flex-1 bg-[#E4E2DA]" />
-            hoặc
-            <span className="h-px flex-1 bg-[#E4E2DA]" />
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={disabled}
-            onClick={() => void locate()}
-            className="min-h-11 w-full gap-2 rounded-xl border-[#D9D7CF] bg-white"
-          >
-            <LocateFixed size={18} />
-            {locating ? "Đang lấy vị trí…" : "Dùng vị trí hiện tại"}
-          </Button>
           <details className="rounded-xl border border-[#E4E2DA] p-4">
             <summary className="min-h-11 cursor-pointer py-2 text-sm text-[#5E5C55]">
               Nhập tọa độ thủ công

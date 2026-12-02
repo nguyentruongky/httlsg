@@ -111,10 +111,10 @@ export function ElectionDetailView({
   }>({ executeStartRound: null, executeManualChecking: null });
 
   return (
-    <div className="min-h-screen bg-white text-[#1c1b18]">
+    <div className="min-h-screen min-w-0 w-full max-w-full bg-white text-[#1c1b18]">
       <main
         className={cn(
-          "mx-auto space-y-5 pb-24",
+          "mx-auto min-w-0 w-full space-y-5 pb-24",
           tab === 0 || tab === 2 ? "max-w-7xl" : "max-w-6xl",
         )}
       >
@@ -145,29 +145,30 @@ export function ElectionDetailView({
           </p>
         )}
 
-        <section>
+        <section className="min-w-0 max-w-full">
           {tab === 0 && (
             <div className="space-y-5">
-              {admin && (round ? (
-                <ElectionResults
-                  round={round}
-                  electionName={electionName}
-                  run={run}
-                  refresh={load}
-                  canManageRound={admin}
-                  onSuccess={(msg) => toast({ title: msg })}
-                  headerOnly
-                  electionType={electionType}
-                  countdown={countdown}
-                  setCountdown={setCountdown}
-                  cancelCountdown={cancelCountdown}
-                  handleStartRound={handleStartRound}
-                  handleManualChecking={handleManualChecking}
-                  setExecuteFunctions={setExecuteFunctions}
-                />
-              ) : (
-                <ElectionResultsHeader title={electionName} status="draft" />
-              ))}
+              {admin &&
+                (round ? (
+                  <ElectionResults
+                    round={round}
+                    electionName={electionName}
+                    run={run}
+                    refresh={load}
+                    canManageRound={admin}
+                    onSuccess={(msg) => toast({ title: msg })}
+                    headerOnly
+                    electionType={electionType}
+                    countdown={countdown}
+                    setCountdown={setCountdown}
+                    cancelCountdown={cancelCountdown}
+                    handleStartRound={handleStartRound}
+                    handleManualChecking={handleManualChecking}
+                    setExecuteFunctions={setExecuteFunctions}
+                  />
+                ) : (
+                  <ElectionResultsHeader title={electionName} status="draft" />
+                ))}
               <ElectionSettingsTabs
                 electionId={Number(electionId)}
                 election={detail.election}

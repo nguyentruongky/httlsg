@@ -302,3 +302,19 @@ export async function addSingleCandidate(
     ...(await candidateList(db, actor, election)),
   };
 }
+
+export async function downloadCandidateTemplate(
+  db: DB,
+  actor: AuthUser,
+  electionId: number,
+) {
+  requireElection(actor, true);
+  const header = "full_name,candidate_no,member_id,include\n";
+  const example = "Nguyễn Văn A,1,\n";
+  const buffer = Buffer.from(header + example, "utf8");
+  return {
+    bytes: buffer,
+    filename: `mau-ung-vien-E${electionId}.csv`,
+    format: "csv",
+  };
+}

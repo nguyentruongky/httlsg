@@ -219,12 +219,14 @@ export function ElectionSettingsTabs({
         </div>
       )}
       {message && (
-        <p role="status" className="text-sm text-[#215e3d]">{message}</p>
+        <p role="status" className="text-sm text-[#215e3d]">
+          {message}
+        </p>
       )}
       <div
         role="tablist"
         aria-label="Cài đặt chi tiết"
-        className="flex gap-1 border-b border-[#e6e4dd] p-2"
+        className="flex gap-1 overflow-x-auto border-b border-[#e6e4dd] p-2 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
       >
         {subtabs.map((item) => (
           <button
@@ -237,37 +239,48 @@ export function ElectionSettingsTabs({
             tabIndex={subTab === item.id ? 0 : -1}
             onKeyDown={(event) => {
               if (
-                !["ArrowLeft", "ArrowRight", "Home", "End"].includes(
-                  event.key,
-                )
+                !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)
               )
                 return;
               event.preventDefault();
               const index = subtabs.findIndex((i) => i.id === subTab);
               let next: SubTabId;
               if (event.key === "Home") next = subtabs[0].id;
-              else if (event.key === "End") next = subtabs[subtabs.length - 1].id;
+              else if (event.key === "End")
+                next = subtabs[subtabs.length - 1].id;
               else if (event.key === "ArrowRight")
                 next = subtabs[Math.min(index + 1, subtabs.length - 1)].id;
-              else
-                next = subtabs[Math.max(index - 1, 0)].id;
+              else next = subtabs[Math.max(index - 1, 0)].id;
               setSubTab(next);
-              document.getElementById(`settings-tab-${next}`)?.focus();
+              const nextEl = document.getElementById(`settings-tab-${next}`);
+              nextEl?.focus();
+              nextEl?.scrollIntoView({
+                behavior: "smooth",
+                block: "nearest",
+                inline: "nearest",
+              });
             }}
-            onClick={() => setSubTab(item.id)}
+            onClick={(event) => {
+              setSubTab(item.id);
+              event.currentTarget.scrollIntoView({
+                behavior: "smooth",
+                block: "nearest",
+                inline: "nearest",
+              });
+            }}
             className={cn(
-              "flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition-colors",
+              "flex min-h-12 shrink-0 sm:flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 text-sm font-semibold transition-colors min-w-14",
               subTab === item.id
                 ? "bg-[#edf4ed] text-[#215e3d]"
-                : "text-[#6b6963] hover:bg-stone-50",
+                : "text-[#6b6963]",
             )}
           >
-            <item.icon size={18} />
+            <item.icon size={18} className="shrink-0" />
             {item.label}
           </button>
         ))}
       </div>
-      <div className="p-5 sm:p-6">
+      <div className="min-w-0 max-w-full p-5 sm:p-6">
         {subTab === "candidate" && (
           <CandidateManager
             key={electionId}
@@ -277,15 +290,18 @@ export function ElectionSettingsTabs({
             refresh={refresh}
           />
         )}
-        {subTab === "scrutineer" && electionType === "department" && round && user && (
-          <TicketEntry
-            key={`ticket-entry:${electionId}`}
-            round={round}
-            user={user}
-            run={run}
-            electionType="department"
-          />
-        )}
+        {subTab === "scrutineer" &&
+          electionType === "department" &&
+          round &&
+          user && (
+            <TicketEntry
+              key={`ticket-entry:${electionId}`}
+              round={round}
+              user={user}
+              run={run}
+              electionType="department"
+            />
+          )}
         {subTab === "scrutineer" && electionType !== "department" && (
           <ScrutineerManager
             key={`scrutineers:${electionId}`}

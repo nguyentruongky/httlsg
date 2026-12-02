@@ -1,4 +1,3 @@
-import { LoadingView } from "@org/ui";
 import {
   useCallback,
   useEffect,
@@ -10,45 +9,29 @@ import {
 } from "react";
 import {
   apiRequest,
-  createRequestId,
+  authenticatedFetch,
   listMembersCompact,
   DirectoryQuerySchema,
-  type CompactMember,
   departments,
-  stripDiacritics,
-  searchMatches,
 } from "@org/core";
-import { Button, Dialog, Input, NavigationDialog, useToast } from "@org/ui";
-import {
-  Upload,
-  Users,
-  Filter,
-  ArrowLeft,
-  X,
-  Search,
-  SlidersHorizontal,
-} from "lucide-react";
+import { Button, Dialog, useToast } from "@org/ui";
 import { MemberFilters, type MemberFiltersValue } from "../member-filters";
-type Row = {
-  key: string;
-  candidate_no: number | null;
-  full_name: string;
-  member_id: string | null;
-  included: boolean;
-  extra: Record<string, unknown>;
-  departments: string[];
-};
+import { CandidateToolbar } from "./components/candidate-manager/candidate-toolbar";
+import { CandidateTable } from "./components/candidate-manager/candidate-table";
+import { CandidateRow } from "./components/candidate-manager/candidate-row";
+import { CandidateAddDialog } from "./components/candidate-manager/candidate-add-dialog";
+import { CandidateFilterList } from "./components/candidate-manager/candidate-filter-list";
+import { CandidateEmptyState } from "./components/candidate-manager/candidate-empty-state";
+import { downloadElectionFile } from "./local-election";
+import {
+  decorate,
+  type Row,
+  filteredExtraColumns,
+} from "./components/candidate-manager/types";
+
 const post = (path: string, data: unknown) =>
   apiRequest<any>(path, { method: "POST", body: JSON.stringify(data) });
-const decorate = (rows: any[]): Row[] =>
-  rows.map((row) => ({
-    ...row,
-    key: createRequestId(),
-    member_id: row.member_id ?? null,
-    included: row.included ?? true,
-    extra: row.extra ?? {},
-    departments: Array.isArray(row.departments) ? row.departments : [],
-  }));
+
 export const CandidateManager = forwardRef<
   { triggerImport: () => void },
   {
@@ -61,6 +44,7 @@ export const CandidateManager = forwardRef<
   const { election, organizationId, frozen, refresh } = props;
   const { toast } = useToast();
   const fileInput = useRef<HTMLInputElement>(null);
+  const requestScope = useRef(0);
   const [rows, setRows] = useState<Row[]>([]);
   const [revision, setRevision] = useState("");
   const [persistedNumbers, setPersistedNumbers] = useState<Set<number>>(
@@ -74,7 +58,6 @@ export const CandidateManager = forwardRef<
   const [fileHash, setFileHash] = useState<string>();
   const [filename, setFilename] = useState("");
   const [loading, setLoading] = useState(true);
-  const [removed, setRemoved] = useState(0);
   const readOnly = locked || frozen;
   const [displayCount, setDisplayCount] = useState(50);
   const pageSize = 50;
@@ -86,6 +69,8 @@ export const CandidateManager = forwardRef<
   >([]);
   const [addLoading, setAddLoading] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
+  const [filterMode, setFilterMode] = useState(false);
+  const deselectedFilterRows = useRef(new Map<string, Row>());
   const [filterValues, setFilterValues] = useState<MemberFiltersValue>({
     departmentIds: [],
     churchStatuses: [],
@@ -106,32 +91,46 @@ export const CandidateManager = forwardRef<
     }>
   >([]);
   const [filterLoading, setFilterLoading] = useState(false);
-  const filterDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const selectedFilterMembers = useMemo(
+    () =>
+      new Set(rows.flatMap((row) => (row.member_id ? [row.member_id] : []))),
+    [rows],
+  );
   const load = useCallback(async () => {
+    const scope = requestScope.current;
     setLoading(true);
+    setBusy(false);
+    setError("");
     try {
       const data = await apiRequest<any>(
         `/api/elections/${election}/candidates`,
       );
+      if (scope !== requestScope.current) return;
+      deselectedFilterRows.current.clear();
       setRows(decorate(data.rows));
       setPersistedNumbers(new Set(data.rows.map((r: any) => r.candidate_no)));
       setRevision(data.revision);
       setLocked(data.locked);
       setDirty(false);
-      setRemoved(0);
       setFilename("");
       setFileHash(undefined);
       setWarnings([]);
       setDisplayCount(pageSize);
     } finally {
-      setLoading(false);
+      if (scope === requestScope.current) setLoading(false);
     }
   }, [election]);
   useImperativeHandle(ref, () => ({
     triggerImport: () => fileInput.current?.click(),
   }));
   useEffect(() => {
-    void load().catch((e) => setError(e.message));
+    const scope = ++requestScope.current;
+    void load().catch((e) => {
+      if (scope === requestScope.current) setError(e.message);
+    });
+    return () => {
+      requestScope.current++;
+    };
   }, [load]);
   useEffect(() => {
     if (!dirty) return;
@@ -185,124 +184,111 @@ export const CandidateManager = forwardRef<
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
   }, [addDialogOpen, addSearch, searchMembers]);
-  const fetchFilteredMembers = useCallback(async () => {
-    if (!organizationId) return;
-    setFilterLoading(true);
-    try {
-      const query = DirectoryQuerySchema.parse({
-        search: "",
-        pageSize: 50,
-        personnelOnly: filterValues.personnelOnly,
-        departmentIds: filterValues.departmentIds,
-        churchStatuses: filterValues.churchStatuses as any,
-        areas: filterValues.area,
-        locations: filterValues.location,
-        minAge: filterValues.minAge,
-        maxAge: filterValues.maxAge,
-        ageUnknownOnly: filterValues.ageUnknownOnly,
-        area: filterValues.area[0] ?? "all",
-        location: filterValues.location[0] ?? "all",
-      });
-      const members: CompactMember[] = [];
-      let page: number | undefined = 1;
-      do {
-        const data = await listMembersCompact(organizationId, {
-          ...query,
-          page,
+  const fetchFilteredMembers = useCallback(
+    async (signal: AbortSignal) => {
+      if (!organizationId) return;
+      setFilterLoading(true);
+      try {
+        const query = DirectoryQuerySchema.parse({
+          search: "",
+          pageSize: 50,
+          personnelOnly: filterValues.personnelOnly,
+          departmentIds: filterValues.departmentIds,
+          churchStatuses: filterValues.churchStatuses as any,
+          areas: filterValues.area,
+          locations: filterValues.location,
+          minAge: filterValues.minAge,
+          maxAge: filterValues.maxAge,
+          ageUnknownOnly: filterValues.ageUnknownOnly,
+          area: filterValues.area[0] ?? "all",
+          location: filterValues.location[0] ?? "all",
         });
-        members.push(...data.items);
-        page = data.nextPage;
-      } while (page !== undefined);
-      setFilterResults(
-        members.map((m) => ({
-          id: m.userId,
-          name: m.user.name,
-          email: m.user.email ?? undefined,
-          phone: m.phone ?? undefined,
-          departments: m.departments.map((d) => d.name),
-        })),
-      );
-    } catch {
-      setFilterResults([]);
-    } finally {
-      setFilterLoading(false);
-    }
-  }, [organizationId, filterValues]);
-  useEffect(() => {
-    const hasFilters =
-      filterValues.departmentIds.length > 0 ||
-      (filterValues.churchStatuses?.length ?? 0) > 0 ||
-      filterValues.area.length > 0 ||
-      filterValues.location.length > 0 ||
-      filterValues.minAge !== null ||
-      filterValues.maxAge !== null ||
-      filterValues.ageUnknownOnly ||
-      filterValues.personnelOnly;
-    if (hasFilters && !filterOpen) {
-      fetchFilteredMembers();
-    }
-  }, [filterOpen, filterValues, fetchFilteredMembers]);
-  const extraColumns = useMemo(
-    () => [...new Set(rows.flatMap((r) => Object.keys(r.extra)))],
-    [rows],
+        const members: any[] = [];
+        let page: number | undefined = 1;
+        do {
+          const data = await listMembersCompact(
+            organizationId,
+            {
+              ...query,
+              page,
+            },
+            signal,
+          );
+          members.push(...data.items);
+          page = data.nextPage;
+        } while (page !== undefined);
+        if (signal.aborted) return;
+        setFilterResults(
+          members.map((m) => ({
+            id: m.userId,
+            name: m.user.name,
+            email: m.user.email ?? undefined,
+            phone: m.phone ?? undefined,
+            departments: m.departments.map((d: any) => d.name),
+          })),
+        );
+      } catch {
+        if (!signal.aborted) {
+          setFilterResults([]);
+          setError("Không tải được danh sách thành viên. Vui lòng thử lại.");
+        }
+      } finally {
+        if (!signal.aborted) setFilterLoading(false);
+      }
+    },
+    [organizationId, filterValues],
   );
+  useEffect(() => {
+    if (!filterMode || filterOpen) return;
+    const controller = new AbortController();
+    void fetchFilteredMembers(controller.signal);
+    return () => controller.abort();
+  }, [filterMode, filterOpen, fetchFilteredMembers]);
+  const columns = useMemo(() => filteredExtraColumns(rows), [rows]);
   const shown = rows.slice(0, displayCount);
-  const update = (key: string, patch: Partial<Row>) => {
+  const onUpdate = (key: string, patch: Partial<Row>) => {
     setRows((old) => old.map((r) => (r.key === key ? { ...r, ...patch } : r)));
     setDirty(true);
     setError("");
   };
-  const perform = async (fn: () => Promise<void>) => {
-    if (busy) return;
-    setBusy(true);
+  const perform = useCallback(
+    async (fn: () => Promise<void>) => {
+      if (busy) return;
+      const scope = requestScope.current;
+      setBusy(true);
+      setError("");
+      try {
+        await fn();
+      } catch (e) {
+        if (scope === requestScope.current)
+          setError(
+            e instanceof Error ? e.message : "Không thể xử lý danh sách.",
+          );
+      } finally {
+        if (scope === requestScope.current) setBusy(false);
+      }
+    },
+    [busy],
+  );
+  const addCandidate = (memberId: string, name: string) => {
+    if (readOnly || busy || rows.some((row) => row.member_id === memberId))
+      return;
+    const restored = deselectedFilterRows.current.get(memberId);
+    const [draft] = decorate([
+      {
+        candidate_no: null,
+        full_name: name,
+        member_id: memberId,
+        departments:
+          addResults.find((member) => member.id === memberId)?.departments ??
+          [],
+      },
+    ]);
+    setRows((current) => [...current, restored ?? draft]);
+    deselectedFilterRows.current.delete(memberId);
+    setDisplayCount((current) => Math.max(current, rows.length + 1));
+    setDirty(true);
     setError("");
-    try {
-      await fn();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Không thể xử lý danh sách.");
-    } finally {
-      setBusy(false);
-    }
-  };
-  const addCandidate = async (memberId: string, name: string) => {
-    if (rows.some((r) => r.member_id === memberId)) return;
-    await perform(async () => {
-      const data = await apiRequest<any>(
-        `/api/elections/${election}/candidates`,
-        {
-          method: "PUT",
-          body: JSON.stringify({
-            member_id: memberId,
-          }),
-        },
-      );
-      const candidate =
-        data.rows.find((row: any) => row.member_id === memberId) ??
-        data.candidate;
-      const [added] = decorate([candidate]);
-      setRows((current) => [...current, added]);
-      setPersistedNumbers(
-        (current) => new Set([...current, candidate.candidate_no]),
-      );
-      setRevision(data.revision);
-      setLocked(data.locked);
-      setDisplayCount((current) => Math.max(current, rows.length + 1));
-      setFilterResults([]);
-      setFilterValues({
-        departmentIds: [],
-        churchStatuses: [],
-        area: [],
-        location: [],
-        ageUnknownOnly: false,
-        minAge: null,
-        maxAge: null,
-        personnelOnly: false,
-      });
-      toast({
-        title: "Đã thêm ứng viên",
-        description: `${name} đã được thêm vào danh sách.`,
-      });
-    });
   };
   const importFile = (file: File) =>
     perform(async () => {
@@ -326,123 +312,164 @@ export const CandidateManager = forwardRef<
       setFileHash(preview.hash);
       setFilename(file.name);
       setDirty(true);
-      setRemoved(preview.removed.length);
       setWarnings([...preview.errors, ...preview.warnings]);
       setDisplayCount(50);
     });
-  const save = () =>
-    perform(async () => {
-      const invalid = rows.findIndex((r) => !r.full_name.trim());
-      if (invalid >= 0) {
-        throw new Error(`Dòng ${invalid + 1}: vui lòng nhập họ tên.`);
-      }
-      if (
-        removed > 0 &&
-        !window.confirm(
-          `Lưu danh sách sẽ loại ${removed} ứng viên khỏi danh sách hiện tại. Tiếp tục?`,
-        )
-      )
-        return;
-      const result = await post(`/api/elections/${election}/candidates`, {
-        rows: rows.map(({ key, ...row }) => row),
-        revision,
-        sourceFileHash: fileHash,
-      });
-      setRows(decorate(result.rows));
-      setPersistedNumbers(new Set(result.rows.map((r: any) => r.candidate_no)));
-      setRevision(result.revision);
-      setLocked(result.locked);
-      setDirty(false);
-      setRemoved(0);
-      setWarnings(result.warnings);
-      setFilename("");
-      setFileHash(undefined);
-      setFilterResults([]);
-      setFilterValues({
-        departmentIds: [],
-        churchStatuses: [],
-        area: [],
-        location: [],
-        ageUnknownOnly: false,
-        minAge: null,
-        maxAge: null,
-        personnelOnly: false,
-      });
-      toast({
-        title: "Đã lưu danh sách ứng viên",
-        description: `${result.rows.length} ứng viên đã được lưu vào cơ sở dữ liệu.`,
-      });
-      await refresh();
-    });
+  const downloadTemplate = async () => {
+    const response = await authenticatedFetch(
+      `/api/elections/${election}/candidates/template`,
+    );
+    if (!response.ok) {
+      let message = "Không tải được tệp mẫu.";
+      try {
+        message = (await response.json()).message ?? message;
+      } catch {}
+      throw new Error(message);
+    }
+    downloadElectionFile(
+      await response.blob(),
+      `mau-ung-vien-E${election}.csv`,
+    );
+  };
+  const save = useCallback(
+    (automatic = false) =>
+      perform(async () => {
+        const scope = requestScope.current;
+        const invalid = rows.findIndex((r) => !r.full_name.trim());
+        if (invalid >= 0) {
+          throw new Error(`Dòng ${invalid + 1}: vui lòng nhập họ tên.`);
+        }
+        const result = await post(`/api/elections/${election}/candidates`, {
+          rows: rows.map(({ key, ...row }) => row),
+          revision,
+          sourceFileHash: fileHash,
+        });
+        if (scope !== requestScope.current) return;
+        deselectedFilterRows.current.clear();
+        setRows(
+          decorate(result.rows).map((row) => ({
+            ...row,
+            key:
+              rows.find(
+                (draft) =>
+                  (row.candidate_no !== null &&
+                    draft.candidate_no === row.candidate_no) ||
+                  (row.member_id !== null &&
+                    draft.member_id === row.member_id) ||
+                  (draft.candidate_no === null &&
+                    draft.member_id === null &&
+                    draft.full_name === row.full_name),
+              )?.key ?? row.key,
+          })),
+        );
+        setPersistedNumbers(
+          new Set(result.rows.map((r: any) => r.candidate_no)),
+        );
+        setRevision(result.revision);
+        setLocked(result.locked);
+        setDirty(false);
+        setWarnings(result.warnings);
+        setFilename("");
+        setFileHash(undefined);
+        if (!automatic) {
+          setFilterResults([]);
+          setFilterValues({
+            departmentIds: [],
+            churchStatuses: [],
+            area: [],
+            location: [],
+            ageUnknownOnly: false,
+            minAge: null,
+            maxAge: null,
+            personnelOnly: false,
+          });
+          setFilterMode(false);
+        }
+        if (!automatic)
+          toast({
+            title: "Đã lưu danh sách ứng viên",
+            description: `${result.rows.length} ứng viên đã được lưu vào cơ sở dữ liệu.`,
+          });
+        await refresh();
+      }),
+    [perform, rows, revision, fileHash, election, refresh, toast],
+  );
+  const autoSave = persistedNumbers.size > 0;
+  useEffect(() => {
+    if (!autoSave || !dirty || busy || loading || readOnly || error) return;
+    const timer = setTimeout(() => {
+      void save(true);
+    }, 3000);
+    return () => clearTimeout(timer);
+  }, [autoSave, dirty, busy, loading, readOnly, error, save]);
+  const onRemove = (row: Row) => {
+    setRows((old) => old.filter((r) => r.key !== row.key));
+    setDirty(true);
+    setError("");
+  };
   return (
     <>
-      <div className="space-y-4" aria-label="Danh sách ứng viên">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold">Danh sách ứng viên</h2>
-            <p className="text-sm text-muted-foreground">
-              {rows.length} ứng viên
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <input
-              ref={fileInput}
-              type="file"
-              accept=".xlsx"
-              className="hidden"
-              aria-label="Nhập danh sách ứng viên từ Excel"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                e.target.value = "";
-                if (file) void importFile(file);
-              }}
-            />
-            <Button
-              variant="outline"
-              disabled={readOnly || busy || loading}
-              onClick={() => {
-                setAddSearch("");
-                setAddResults([]);
-                setAddDialogOpen(true);
-              }}
-            >
-              <Users size={16} className="mr-1" />
-              Thêm ứng viên
-            </Button>
-            <Button
-              variant="outline"
-              disabled={readOnly || busy || loading}
-              onClick={() => fileInput.current?.click()}
-            >
-              <Upload size={16} className="mr-1" />
-              Nhập từ Excel
-            </Button>
-            {!revision && (
-              <Button
-                disabled={readOnly || busy || loading || !dirty}
-                onClick={() => void save()}
-              >
-                {busy ? "Đang xử lý…" : "Lưu danh sách"}
-              </Button>
-            )}
-          </div>
-        </div>
-        {readOnly && (
-          <p className="rounded-lg bg-muted p-3 text-sm">
-            Danh sách đã khóa vì có cuộc bầu cử đã mở. Bạn vẫn có thể xem toàn
-            bộ ứng viên.
-          </p>
-        )}
-        {filename && (
-          <p className="text-sm">
-            Đã nhập: {filename}. Kiểm tra các dòng bên dưới rồi chọn Lưu danh
-            sách.
+      <input
+        ref={fileInput}
+        type="file"
+        accept=".xlsx"
+        className="hidden"
+        aria-label="Nhập danh sách ứng viên từ Excel"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) void importFile(file);
+        }}
+      />
+      <div
+        className="min-w-0 max-w-full space-y-4"
+        aria-label="Danh sách ứng viên"
+      >
+        <CandidateToolbar
+          rowCount={rows.length}
+          autoSave={autoSave}
+          selectedCount={filterMode ? selectedFilterMembers.size : rows.length}
+          frozen={readOnly}
+          busy={busy}
+          loading={loading}
+          readOnly={readOnly}
+          dirty={dirty}
+          filename={filename}
+          onImportExcelClick={() => fileInput.current?.click()}
+          onAdd={() => {
+            setAddSearch("");
+            setAddResults([]);
+            setAddDialogOpen(true);
+          }}
+          onFilter={() => setFilterOpen(true)}
+          filterMode={filterMode}
+          onShowCandidates={() => setFilterMode(false)}
+          onSave={() => void save()}
+          saving={busy}
+        />
+        {autoSave && dirty && !error && (
+          <p role="status" className="text-sm text-muted-foreground">
+            {busy ? "Đang lưu…" : "Thay đổi sẽ được lưu tự động."}
           </p>
         )}
         {error && (
-          <p role="alert" className="text-destructive">
-            {error}
-          </p>
+          <div role="alert" className="text-destructive">
+            <p>{error}</p>
+            {autoSave && dirty && (
+              <p className="text-sm">
+                Thay đổi chưa được lưu. Kiểm tra dữ liệu rồi thử lưu lại.
+              </p>
+            )}
+          </div>
+        )}
+        {autoSave && dirty && error && (
+          <Button
+            variant="outline"
+            disabled={busy || readOnly}
+            onClick={() => void save(true)}
+          >
+            Thử lưu lại
+          </Button>
         )}
         {warnings.length > 0 && (
           <details className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
@@ -457,191 +484,60 @@ export const CandidateManager = forwardRef<
             </p>
           </details>
         )}
-        {filterResults.length > 0 && (
-          <div className="rounded-lg border-2 border-[#cfd2c9] bg-white">
-            <div className="flex items-center justify-between p-4 border-b bg-[#f8f7f3]">
-              <h3 className="text-lg font-semibold text-[#1c1b18]">
-                Kết quả lọc ({filterResults.length})
-              </h3>
-            </div>
-            <div className="divide-y overflow-hidden rounded-b-2xl border-t-0">
-              {filterResults.map((m) => (
-                <label
-                  key={m.id}
-                  className="flex min-h-14 cursor-pointer items-center gap-3 px-4 py-3 text-sm hover:bg-[#f8f7f3]"
-                  onClick={() => {
-                    if (rows.some((r) => r.member_id === m.id)) return;
-                    void addCandidate(m.id, m.name);
-                  }}
-                >
-                  <div className="flex-1 min-w-0">
-                    <p className="font-medium truncate">{m.name}</p>
-                    <p className="text-xs text-[#6b6963] truncate">
-                      {m.departments?.length && `${m.departments.join(", ")}`}
-                    </p>
-                  </div>
-                  <span className="text-xs text-[#215e3d] font-medium shrink-0">
-                    {rows.some((r) => r.member_id === m.id) ? "Đã có" : "Thêm"}
-                  </span>
-                </label>
-              ))}
-            </div>
-          </div>
-        )}
-        {!loading && !rows.length ? (
-          <div className="rounded-lg border-2 border-[#cfd2c9] bg-white p-8 text-center">
-            <div className="mx-auto w-16 h-16 rounded-full bg-[#edf4ed] flex items-center justify-center mb-4">
-              <Users size={32} className="text-[#215e3d]" aria-hidden="true" />
-            </div>
-            <h3 className="text-lg font-semibold text-[#1c1b18] mb-2">
-              Chưa có ứng viên
-            </h3>
-            <p className="text-sm text-[#6b6963] mb-6">
-              Thêm ứng viên bằng cách nhập từ tệp Excel hoặc chọn từ danh sách
-              thành viên.
-            </p>
-            <div className="flex flex-col sm:flex-row gap-3 justify-center">
-              <Button
-                variant="outline"
-                disabled={readOnly || busy || loading}
-                onClick={() => fileInput.current?.click()}
-                className="min-w-45 gap-2"
-              >
-                <Upload size={18} />
-                Nhập từ Excel
-              </Button>
-              <Button
-                variant="outline"
-                disabled={readOnly || busy || loading}
-                onClick={() => {
-                  setFilterOpen(true);
-                }}
-                className="min-w-45 gap-2"
-              >
-                <Filter size={18} />
-                Chọn từ danh sách
-              </Button>
-            </div>
-          </div>
+        {filterMode ? (
+          <CandidateFilterList
+            results={filterResults}
+            loading={filterLoading}
+            disabled={readOnly || busy || loading}
+            selectedIds={selectedFilterMembers}
+            onSelect={(id) => {
+              if (readOnly || busy || loading) return;
+              const existing = rows.find((row) => row.member_id === id);
+              if (existing) {
+                deselectedFilterRows.current.set(id, existing);
+                onRemove(existing);
+                return;
+              }
+              const member = filterResults.find((item) => item.id === id);
+              if (!member) return;
+              const restored = deselectedFilterRows.current.get(id);
+              const [draft] = decorate([
+                {
+                  candidate_no: null,
+                  full_name: member.name,
+                  member_id: member.id,
+                  departments: member.departments ?? [],
+                },
+              ]);
+              setRows((current) => [...current, restored ?? draft]);
+              deselectedFilterRows.current.delete(id);
+              setDirty(true);
+              setError("");
+            }}
+          />
+        ) : !loading && !rows.length ? (
+          <CandidateEmptyState
+            readOnly={readOnly}
+            busy={busy}
+            loading={loading}
+            onImportExcelClick={() => fileInput.current?.click()}
+            onDownloadTemplateClick={downloadTemplate}
+            onOpenFilter={() => setFilterOpen(true)}
+          />
         ) : (
-          <div className="rounded-lg border-2 border-[#cfd2c9] bg-white">
-            <table className="w-full min-w-160 border-collapse text-left text-sm">
-              <thead className="sm:sticky sm:top-0 z-10 bg-muted">
-                <tr>
-                  {[
-                    "STT",
-                    "Họ và tên",
-                    ...extraColumns.filter(
-                      (c) => c !== "Area" && c !== "Location",
-                    ),
-                    "Ban ngành/Ban hát lễ",
-                    "Thao tác",
-                  ].map((h, i) => (
-                    <th
-                      key={`${h}:${i}`}
-                      className="whitespace-nowrap border-b border-r px-3 py-3 font-medium"
-                    >
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {loading ? (
-                  <tr>
-                    <td
-                      colSpan={
-                        4 +
-                        extraColumns.filter(
-                          (c) => c !== "Area" && c !== "Location",
-                        ).length
-                      }
-                      className="p-6 text-center"
-                    >
-                      <LoadingView
-                        message="Đang tải danh sách…"
-                        className="min-h-48"
-                      />
-                    </td>
-                  </tr>
-                ) : (
-                  shown.map((row, index) => (
-                    <tr key={row.key} className="even:bg-muted/30">
-                      <td className="border-b border-r px-3 text-muted-foreground">
-                        {index + 1}
-                      </td>
-                      <td className="min-w-64 border-b border-r px-3 py-2">
-                        <span className="block text-sm font-medium">
-                          {row.full_name}
-                        </span>
-                      </td>
-                      {extraColumns
-                        .filter((c) => c !== "Area" && c !== "Location")
-                        .map((column) => (
-                          <td
-                            key={column}
-                            className="min-w-40 border-b border-r p-1"
-                          >
-                            <Input
-                              aria-label={`${column}: ${row.full_name}`}
-                              disabled={readOnly || busy}
-                              value={String(row.extra[column] ?? "")}
-                              onChange={(e) =>
-                                update(row.key, {
-                                  extra: {
-                                    ...row.extra,
-                                    [column]: e.target.value,
-                                  },
-                                })
-                              }
-                              className="min-h-11 border-transparent bg-transparent shadow-none"
-                            />
-                          </td>
-                        ))}
-                      <td className="border-b border-r p-1">
-                        {row.departments.length > 0 ? (
-                          <span className="text-sm text-muted-foreground">
-                            {row.departments.join(", ")}
-                          </span>
-                        ) : (
-                          <span className="text-muted-foreground">
-                            Chưa có ban ngành
-                          </span>
-                        )}
-                      </td>
-                      <td className="border-b p-1">
-                        <Button
-                          variant="ghost"
-                          disabled={readOnly || busy}
-                          aria-label={`Xóa ${row.full_name || "ứng viên mới"}`}
-                          onClick={() => {
-                            if (
-                              row.candidate_no !== null &&
-                              !window.confirm(
-                                `Xóa ứng viên ${row.full_name || ""}?`,
-                              )
-                            )
-                              return;
-                            setRows((old) =>
-                              old.filter((r) => r.key !== row.key),
-                            );
-                            if (row.candidate_no !== null)
-                              setRemoved((n) => n + 1);
-                            setDirty(true);
-                          }}
-                        >
-                          Xóa
-                        </Button>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+          <CandidateTable
+            rows={rows}
+            shown={shown}
+            loading={loading}
+            readOnly={readOnly}
+            busy={busy}
+            columns={columns}
+            onUpdate={onUpdate}
+            onRemove={onRemove}
+          />
         )}
       </div>
-      <Dialog
+      <CandidateAddDialog
         open={addDialogOpen}
         onOpenChange={(open) => {
           setAddDialogOpen(open);
@@ -650,70 +546,21 @@ export const CandidateManager = forwardRef<
             setAddResults([]);
           }
         }}
-        title="Thêm ứng viên"
-        description="Tìm kiếm và chọn thành viên để thêm vào danh sách ứng viên"
-        className="-translate-y-60"
-      >
-        <Input
-          aria-label="Tìm kiếm thành viên"
-          placeholder="Tìm kiếm tên thành viên…"
-          value={addSearch}
-          onChange={(e) => setAddSearch(e.target.value)}
-          className="mb-4"
-        />
-        {addLoading && (
-          <p className="text-sm text-muted-foreground mb-4">Đang tìm kiếm…</p>
-        )}
-        <div className="max-h-56 overflow-y-auto border rounded-lg transition-all duration-200 ease-in-out">
-          <table className="w-full text-left text-sm transition-all duration-200 ease-in-out">
-            <tbody className="transition-all duration-200 ease-in-out">
-              {addResults.slice(0, 5).map((m) => (
-                <tr
-                  key={m.id}
-                  onClick={() => {
-                    void addCandidate(m.id, m.name);
-                    setAddDialogOpen(false);
-                    setAddSearch("");
-                    setAddResults([]);
-                  }}
-                  className="border-b hover:bg-accent cursor-pointer transition-all duration-200 ease-in-out"
-                >
-                  <td className="px-3 py-3">
-                    <p className="font-medium">{m.name}</p>
-                    {m.departments?.length && (
-                      <p className="text-xs text-muted-foreground">
-                        {m.departments.join(", ")}
-                      </p>
-                    )}
-                  </td>
-                  <td className="px-3 py-3 text-center">
-                    <span className="text-xs text-primary font-medium">
-                      Chọn
-                    </span>
-                  </td>
-                </tr>
-              ))}
-              {addResults.length === 0 &&
-                addSearch.trim() !== "" &&
-                !addLoading && (
-                  <tr className="transition-all duration-200 ease-in-out">
-                    <td
-                      colSpan={2}
-                      className="px-3 py-3 text-center text-muted-foreground"
-                    >
-                      Không tìm thấy thành viên phù hợp.
-                    </td>
-                  </tr>
-                )}
-            </tbody>
-          </table>
-        </div>
-      </Dialog>
+        search={addSearch}
+        onSearchChange={setAddSearch}
+        results={addResults}
+        loading={addLoading}
+        busy={busy}
+        onSelect={(m) => void addCandidate(m.id, m.name)}
+      />
       <MemberFilters
         open={filterOpen}
         onOpenChange={setFilterOpen}
         value={filterValues}
-        onApply={setFilterValues}
+        onApply={(value) => {
+          setFilterValues(value);
+          setFilterMode(true);
+        }}
         departmentOptions={departments}
         sections={[
           "personnel",
