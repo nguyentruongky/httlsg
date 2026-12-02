@@ -1,5 +1,47 @@
 # Local database performance review
 
+## Vercel connection failures (2026-12-02)
+
+HTTP 503 identifies a failed request; PostgreSQL `XX000` identifies a generic
+internal error. Neither alone proves connection exhaustion. Read-only production
+inspection found `max_connections=60`; this is a connection budget, not a measured
+throughput limit. Cumulative engine execution averaged 0.228 ms for admission
+upserts and 0.361 ms for rate-limit statements. These statistics are not isolated
+to the load-test window and exclude application/network/pool waiting time.
+
+On Vercel the application now defaults to two connections per function instance
+and a 5-second idle timeout. Explicit `DB_POOL_MAX` and `DB_IDLE_TIMEOUT_MS` values
+override those defaults; local defaults remain ten connections and 60 seconds.
+The official `@vercel/functions` pool attachment handles idle connection cleanup
+around function suspension. Idle pool errors are handled, and clients whose
+rollback fails are discarded without replacing the original exception.
+
+Deployment checklist:
+
+- In the API project's production environment, start with `DB_POOL_MAX=2` and
+  `DB_IDLE_TIMEOUT_MS=5000`, then redeploy. This reduces connection pressure but
+  does not establish capacity for 3,000 simultaneous submissions.
+- Check the actual Vercel `DATABASE_URL`. For serverless use, copy the transaction
+  pooler URI from Supabase's Connect panel (typically pooler port 6543), including
+  its exact hostname and username. Do not just change the port on a direct
+  database URI. The local `PRODUCTION_DATABASE_URL` used by administrative scripts
+  does not establish which URI Vercel uses. Confirm transaction/timezone behavior
+  before switching; transaction pooling does not preserve session state.
+- Inspect the structured `Request failed` log's `reason`, `phase`, and pool
+  `max/total/idle/waiting` counters. Reasons distinguish client limits, a missing
+  pooler tenant, upstream connectivity, and the known `pldbgapi2` tracker failure.
+  Raw driver messages, SQL, parameters, and connection credentials are not logged.
+  Unknown XX000 errors remain explicitly unclassified; they are not automatically
+  retried as connection congestion.
+- A tenant error requires correcting the pooler URI. A confirmed `pldbgapi2`
+  failure requires following Supabase's project-image upgrade guidance; lowering
+  the application pool does not fix that platform issue.
+
+No schema migration is needed. These code changes require deployment and do not
+change production configuration themselves. See [Vercel pooling guidance](https://vercel.com/kb/guide/connection-pooling-with-functions),
+[Supabase connection modes](https://supabase.com/docs/guides/database/connecting-to-postgres),
+and [Supabase tracker-error guidance](https://supabase.com/kb/troubleshooting/cannot-find-parent-statement-on-pldbgapi2-call-stack-errors).
+
 Reviewed the local production copy on 2026-11-23 using PostgreSQL table statistics,
 relation sizes, index definitions, foreign keys, and application query patterns.
 Production was not modified.

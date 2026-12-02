@@ -2,6 +2,8 @@ import { addTiming } from "./performance";
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { networkInterfaces } from "node:os";
+import { databaseErrorDetails, logDatabaseFailure } from "./database-errors";
+import { databasePoolSnapshot } from "./db";
 export class HttpError extends Error {
   constructor(
     public status: number,
@@ -27,7 +29,11 @@ export function json(value: unknown, status = 200) {
 export function failure(error: unknown) {
   if (error instanceof HttpError)
     return json(
-      { message: error.message, ...(error.code ? { code: error.code } : {}), ...(error.data ? { data: error.data } : {}) },
+      {
+        message: error.message,
+        ...(error.code ? { code: error.code } : {}),
+        ...(error.data ? { data: error.data } : {}),
+      },
       error.status,
     );
   if (error instanceof ZodError)
@@ -42,13 +48,8 @@ export function failure(error: unknown) {
     return json({ message: "Dữ liệu liên kết không hợp lệ." }, 400);
   if (code === "23514") return json({ message: "Dữ liệu không hợp lệ." }, 400);
   // Never return queries, hashes, credentials, or driver errors.
-  console.error(
-    "Request failed",
-    error instanceof Error ? error.name : "UnknownError",
-    typeof code === "string" && /^[A-Z0-9_]{2,40}$/.test(code)
-      ? code
-      : "UNKNOWN",
-  );
+  const database = databaseErrorDetails(error);
+  logDatabaseFailure(error, "request", databasePoolSnapshot());
   const unavailable: Record<string, string> = {
     DATABASE_URL_MISSING: "DATABASE_URL_MISSING",
     "42501": "DATABASE_PERMISSION_DENIED",
@@ -63,13 +64,22 @@ export function failure(error: unknown) {
     "53300": "DATABASE_CONNECTION_LIMIT",
     "57P01": "DATABASE_UNAVAILABLE",
   };
-  return json(
+  const response = json(
     {
       message: "Không thể xử lý yêu cầu. Vui lòng thử lại.",
-      code: unavailable[code ?? ""] ?? "SERVICE_UNAVAILABLE",
+      code:
+        database.responseCode ??
+        unavailable[code ?? ""] ??
+        "SERVICE_UNAVAILABLE",
+      ...(database.retryAfterSeconds
+        ? { data: { retryAfterSeconds: database.retryAfterSeconds } }
+        : {}),
     },
     503,
   );
+  if (database.retryAfterSeconds)
+    response.headers.set("Retry-After", String(database.retryAfterSeconds));
+  return response;
 }
 /** Attachment header that keeps non-ASCII (Vietnamese) filenames intact while
  * still offering an ASCII fallback for clients that ignore RFC 5987. */

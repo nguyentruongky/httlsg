@@ -12,9 +12,9 @@
     "semantic_hash": ""
   },
   "apps/mobile-client/public/sw.js": {
-    "mtime": 1796181498.540361,
-    "seen": 1796186933.843661,
-    "ast_hash": "74a7271c17d47a2b7ec97b576cf92c45",
+    "mtime": 1796188256.6099336,
+    "seen": 1796192610.662053,
+    "ast_hash": "7fde3fc7950af81dbb47496a3a5cb85d",
     "semantic_hash": ""
   },
   "apps/mobile-client/src/account-credentials.tsx": {
@@ -1242,9 +1242,9 @@
     "semantic_hash": ""
   },
   "apps/web-admin/lib/server/db.ts": {
-    "mtime": 1795696340.0304744,
-    "seen": 1795703873.809249,
-    "ast_hash": "8cefbf5443c77c5f750ea1e1f1ec1a70",
+    "mtime": 1796192600.107044,
+    "seen": 1796192610.674305,
+    "ast_hash": "e60a1a6647a76864510e87148fce86d6",
     "semantic_hash": ""
   },
   "apps/web-admin/lib/server/department-board-sql.ts": {
@@ -1266,9 +1266,9 @@
     "semantic_hash": ""
   },
   "apps/web-admin/lib/server/http.ts": {
-    "mtime": 1796074674.380266,
-    "seen": 1796075534.530852,
-    "ast_hash": "615128a42790e5e1de90971c310c47b7",
+    "mtime": 1796192600.1254086,
+    "seen": 1796192610.674869,
+    "ast_hash": "cd96d8a4c350e8f41b328e67eb791943",
     "semantic_hash": ""
   },
   "apps/web-admin/lib/server/leader-access.ts": {
@@ -1482,9 +1482,9 @@
     "semantic_hash": ""
   },
   "apps/web-admin/next-env.d.ts": {
-    "mtime": 1796187251.99793,
-    "seen": 1796187254.67586,
-    "ast_hash": "aa94238a90e7d04b7a47ecc3145ba6a0",
+    "mtime": 1796188262.405827,
+    "seen": 1796192610.676481,
+    "ast_hash": "8195d2c60ce847a459ae9d308d6a5724",
     "semantic_hash": ""
   },
   "apps/web-admin/next.config.ts": {
@@ -1494,9 +1494,9 @@
     "semantic_hash": ""
   },
   "apps/web-admin/package.json": {
-    "mtime": 1795478198.7004645,
-    "seen": 1795479326.370216,
-    "ast_hash": "dce2681c1fdef476496ae69b02bae1eb",
+    "mtime": 1796192342.1693895,
+    "seen": 1796192610.676503,
+    "ast_hash": "7a13be9b6faee3326c8bd94d0695e280",
     "semantic_hash": ""
   },
   "apps/web-admin/postcss.config.mjs": {
@@ -1506,9 +1506,9 @@
     "semantic_hash": ""
   },
   "apps/web-admin/public/pwa/sw.js": {
-    "mtime": 1796181498.5440042,
-    "seen": 1796186933.857175,
-    "ast_hash": "7178ecc6b4a1c8245f533b1f2971e74f",
+    "mtime": 1796188256.5793211,
+    "seen": 1796192610.676524,
+    "ast_hash": "639c9d600537e58f969952e2469ba08c",
     "semantic_hash": ""
   },
   "apps/web-admin/service.mjs": {
@@ -2028,8 +2028,8 @@
     "semantic_hash": ""
   },
   "apps/mobile-client/public/pwa/offline.html": {
-    "mtime": 1796161786.368474,
-    "seen": 1796186933.8593779,
+    "mtime": 1796188256.6100986,
+    "seen": 1796192610.678678,
     "ast_hash": "6124d86d28d45fe0e1165661fc90f320",
     "semantic_hash": ""
   },
@@ -2040,8 +2040,8 @@
     "semantic_hash": ""
   },
   "apps/web-admin/public/pwa/offline.html": {
-    "mtime": 1796161786.3382072,
-    "seen": 1796186933.859456,
+    "mtime": 1796188256.5794914,
+    "seen": 1796192610.678751,
     "ast_hash": "6124d86d28d45fe0e1165661fc90f320",
     "semantic_hash": ""
   },
@@ -2130,50 +2130,50 @@
     "semantic_hash": ""
   },
   "apps/mobile-client/public/pwa/apple-touch-icon.png": {
-    "mtime": 1796161786.359198,
-    "seen": 1796186933.859873,
+    "mtime": 1796188256.6008823,
+    "seen": 1796192610.6791449,
     "ast_hash": "75b8d4fec92ca4320e5e09bc854e14bc",
     "semantic_hash": ""
   },
   "apps/mobile-client/public/pwa/icon-192.png": {
-    "mtime": 1796161786.3427846,
-    "seen": 1796186933.859874,
+    "mtime": 1796188256.5840194,
+    "seen": 1796192610.679146,
     "ast_hash": "30465a49481ac27eac83effcd98a3054",
     "semantic_hash": ""
   },
   "apps/mobile-client/public/pwa/icon-512.png": {
-    "mtime": 1796161786.3550396,
-    "seen": 1796186933.859875,
+    "mtime": 1796188256.5962896,
+    "seen": 1796192610.679147,
     "ast_hash": "7d639e0303705d2b0fc64f1ece8b8660",
     "semantic_hash": ""
   },
   "apps/mobile-client/public/pwa/maskable-512.png": {
-    "mtime": 1796161786.3678997,
-    "seen": 1796186933.8598762,
+    "mtime": 1796188256.609588,
+    "seen": 1796192610.679148,
     "ast_hash": "0aeca46068b75a2de770112465e6c114",
     "semantic_hash": ""
   },
   "apps/web-admin/public/pwa/apple-touch-icon.png": {
-    "mtime": 1796161786.32908,
-    "seen": 1796186933.859877,
+    "mtime": 1796188256.5702386,
+    "seen": 1796192610.6791492,
     "ast_hash": "75b8d4fec92ca4320e5e09bc854e14bc",
     "semantic_hash": ""
   },
   "apps/web-admin/public/pwa/icon-192.png": {
-    "mtime": 1796161786.312518,
-    "seen": 1796186933.8598778,
+    "mtime": 1796188256.5539148,
+    "seen": 1796192610.679151,
     "ast_hash": "30465a49481ac27eac83effcd98a3054",
     "semantic_hash": ""
   },
   "apps/web-admin/public/pwa/icon-512.png": {
-    "mtime": 1796161786.3249547,
-    "seen": 1796186933.859879,
+    "mtime": 1796188256.5661628,
+    "seen": 1796192610.679152,
     "ast_hash": "7d639e0303705d2b0fc64f1ece8b8660",
     "semantic_hash": ""
   },
   "apps/web-admin/public/pwa/maskable-512.png": {
-    "mtime": 1796161786.3376336,
-    "seen": 1796186933.85988,
+    "mtime": 1796188256.5789938,
+    "seen": 1796192610.679153,
     "ast_hash": "0aeca46068b75a2de770112465e6c114",
     "semantic_hash": ""
   },
@@ -2844,9 +2844,9 @@
     "semantic_hash": ""
   },
   "docs/database-performance.md": {
-    "mtime": 1795441843.2188284,
-    "seen": 1795441852.005286,
-    "ast_hash": "2f7defbae8d35212a50b1a5729fab0f7",
+    "mtime": 1796192593.2580063,
+    "seen": 1796192610.678856,
+    "ast_hash": "ec0903a24c5238a5cec62419d69e65e9",
     "semantic_hash": ""
   },
   "apps/mobile-client/tests/election-results.test.ts": {
@@ -4043,10 +4043,16 @@
     "ast_hash": "a7d2737620cd60e5737b3b76433049a5",
     "semantic_hash": ""
   },
+  "apps/web-admin/lib/server/database-errors.ts": {
+    "mtime": 1796192600.0918286,
+    "seen": 1796192610.674303,
+    "ast_hash": "6af77a7fd1333f279897c4fcb7d7a530",
+    "semantic_hash": ""
+  },
   "package-lock.json": {
-    "mtime": 1796181498.5471437,
-    "seen": 1796186933.859881,
-    "ast_hash": "1599e73108fb0298d6287780bfda4717",
+    "mtime": 1796192342.2961092,
+    "seen": 1796192610.679154,
+    "ast_hash": "d48144154eb0810c15c2c1a8b90496ae",
     "semantic_hash": ""
   }
 }
