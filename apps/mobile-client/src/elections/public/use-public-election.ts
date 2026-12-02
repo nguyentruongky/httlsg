@@ -13,12 +13,9 @@ import {
   PublicElectionError,
   publicErrorMessage,
 } from "./api";
-import { currentElectionLocation, positionInput } from "./location";
-import {
-  publicVoteRequestId,
-  readPublicDraft,
-  storePublicDraft,
-} from "./draft";
+import { verifyPublicElectionLocation } from "./location-verification";
+import { submitPublicElectionVote } from "./vote-submission";
+import { readPublicDraft, storePublicDraft } from "./draft";
 const initialId = () =>
   /^\/vote\/([a-f0-9-]{36})\/?$/i.exec(window.location.pathname)?.[1] ?? "";
 const initialPin = () => {
@@ -75,11 +72,13 @@ export function usePublicElection() {
     accuracy: number;
   } | null>(null);
   const busyRef = useRef(false);
+  const submissionController = useRef<AbortController | null>(null);
   const snapshot = useRef(session);
   snapshot.current = session;
   const currentId = useRef(sessionId);
   currentId.current = sessionId;
   const mounted = useRef(true);
+  useEffect(() => () => submissionController.current?.abort(), [sessionId]);
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -87,6 +86,7 @@ export function usePublicElection() {
     };
   }, []);
   const leave = useCallback(() => {
+    submissionController.current?.abort();
     setConnectionApproved(false);
     setError("");
     setNetworkError("");
@@ -169,6 +169,8 @@ export function usePublicElection() {
       )
         return false;
       busyRef.current = true;
+      const controller = new AbortController();
+      submissionController.current = controller;
       setBusy(true);
       setError("");
       setIneligibleError(null);
@@ -176,8 +178,9 @@ export function usePublicElection() {
         const value = await publicElectionRequest<PublicElectionSession>(
           "join",
           credentials,
+          controller.signal,
         );
-        if (!mounted.current) return false;
+        if (!mounted.current || controller.signal.aborted) return false;
         setConnectionApproved(false);
         setSelected(readPublicDraft(value.id));
         setSessionId(value.id);
@@ -193,7 +196,7 @@ export function usePublicElection() {
         }
         return true;
       } catch (error) {
-        if (mounted.current) {
+        if (mounted.current && !controller.signal.aborted) {
           const message = publicErrorMessage(error);
           setError(message);
           const errorCode =
@@ -256,26 +259,36 @@ export function usePublicElection() {
   const verify = async () => {
     if (busyRef.current) return;
     busyRef.current = true;
+    const controller = new AbortController();
+    submissionController.current = controller;
     setBusy(true);
     setError("");
     try {
-      const fresh = await refresh();
-      const point = await currentElectionLocation();
-      setAttempt({
-        distance: electionDistanceMeters(fresh.point, point.coords),
-        accuracy: point.coords.accuracy,
-      });
-      accept(
-        await publicElectionRequest<PublicElectionSession>(
-          `${sessionId}/location`,
-          positionInput(point, fresh.challenge.nonce),
-        ),
+      const fresh = snapshot.current ?? (await refresh());
+      const verified = await verifyPublicElectionLocation(
+        fresh,
+        controller.signal,
       );
+      if (
+        !mounted.current ||
+        controller.signal.aborted ||
+        currentId.current !== fresh.id
+      )
+        return;
+      setAttempt({
+        distance: electionDistanceMeters(
+          verified.session.point,
+          verified.position.coords,
+        ),
+        accuracy: verified.position.coords.accuracy,
+      });
+      if (currentId.current === fresh.id) accept(verified.session);
     } catch (error) {
-      setError(publicErrorMessage(error));
+      if (mounted.current && !controller.signal.aborted)
+        setError(publicErrorMessage(error));
     } finally {
       busyRef.current = false;
-      setBusy(false);
+      if (mounted.current) setBusy(false);
     }
   };
   const toggle = (id: number) => {
@@ -298,33 +311,35 @@ export function usePublicElection() {
       );
   };
   const submit = async () => {
-    if (busyRef.current || !sessionId) return;
+    const current = snapshot.current;
+    if (busyRef.current || !sessionId || !current || current.receipt) return;
     busyRef.current = true;
+    const controller = new AbortController();
+    submissionController.current = controller;
     setBusy(true);
     setError("");
     try {
-      const fresh = await refresh();
-      if (fresh.receipt) return;
-      if (fresh.status !== "open")
-        throw new Error("Cuộc bầu cử chưa mở hoặc đã kết thúc.");
-      if (!fresh.location.verified)
-        throw new Error("Vui lòng xác thực lại vị trí trước khi gửi phiếu.");
-      const location = positionInput(
-        await currentElectionLocation(),
-        fresh.challenge.nonce,
+      const value = await submitPublicElectionVote(
+        current,
+        selected,
+        controller.signal,
       );
-      const value = await publicElectionRequest<PublicElectionSession>(
-        `${sessionId}/votes`,
-        {
-          requestId: publicVoteRequestId(sessionId, selected),
-          candidateIds: selected,
-          location,
-        },
-      );
+      if (
+        !mounted.current ||
+        currentId.current !== current.id ||
+        controller.signal.aborted
+      )
+        return;
       accept(value);
       setSelected([]);
       storePublicDraft(sessionId, []);
     } catch (error) {
+      if (
+        !mounted.current ||
+        currentId.current !== current.id ||
+        controller.signal.aborted
+      )
+        return;
       setError(publicErrorMessage(error));
       if (
         error instanceof PublicElectionError &&
@@ -338,7 +353,7 @@ export function usePublicElection() {
         await refresh().catch(() => {});
     } finally {
       busyRef.current = false;
-      setBusy(false);
+      if (mounted.current) setBusy(false);
     }
   };
   // Clear the URL code param on mount if present (prevents re-processing)

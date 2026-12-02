@@ -44,8 +44,9 @@ export async function joinPublicElection(
       "Mã OTP không hợp lệ. Vui lòng kiểm tra và thử lại.",
       "SESSION_NOT_FOUND",
     );
-  // Lock before checking consumption: concurrent OTP joins cannot both win.
-  const session = await publicSession(db, found.id, true);
+  // Batch OTPs lock only their own row. Only the legacy session PIN needs an
+  // exclusive session lock; election/configuration transitions remain barriers.
+  const session = await publicSession(db, found.id, !found.otp_id);
   const otp = found.otp_id
     ? (
         await db.query(
@@ -79,21 +80,9 @@ export async function joinPublicElection(
       "OTP_ALREADY_USED",
     );
   const entryHash = publicCredentialHash("pin", data.pin);
-  const priorAdmission = (
-    await db.query(
-      "SELECT entry_credential_hash FROM church.election_public_admissions WHERE session_id=$1 AND browser_hash=$2 FOR UPDATE",
-      [session.id, browserHash],
-    )
-  ).rows[0];
-  if (priorAdmission && priorAdmission.entry_credential_hash !== entryHash)
-    throw new HttpError(
-      409,
-      "Thiết bị này đã tham gia cuộc bầu cử. Vui lòng dùng mã OTP ban đầu để mở lại phiên.",
-      "DEVICE_ALREADY_JOINED",
-    );
   const admission = (
     await db.query(
-      `INSERT INTO church.election_public_admissions(session_id,browser_hash,joined_version,location_nonce,nonce_expires_at,entry_credential_hash) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(session_id,browser_hash) DO UPDATE SET joined_version=EXCLUDED.joined_version,verified_version=CASE WHEN church.election_public_admissions.joined_version=EXCLUDED.joined_version THEN church.election_public_admissions.verified_version ELSE 0 END,verified_at=CASE WHEN church.election_public_admissions.joined_version=EXCLUDED.joined_version THEN church.election_public_admissions.verified_at ELSE NULL END,location_nonce=EXCLUDED.location_nonce,nonce_expires_at=EXCLUDED.nonce_expires_at RETURNING *`,
+      `INSERT INTO church.election_public_admissions(session_id,browser_hash,joined_version,location_nonce,nonce_expires_at,entry_credential_hash) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(session_id,browser_hash) DO UPDATE SET joined_version=EXCLUDED.joined_version,verified_version=CASE WHEN church.election_public_admissions.joined_version=EXCLUDED.joined_version THEN church.election_public_admissions.verified_version ELSE 0 END,verified_at=CASE WHEN church.election_public_admissions.joined_version=EXCLUDED.joined_version THEN church.election_public_admissions.verified_at ELSE NULL END,location_nonce=EXCLUDED.location_nonce,nonce_expires_at=EXCLUDED.nonce_expires_at WHERE church.election_public_admissions.entry_credential_hash=EXCLUDED.entry_credential_hash RETURNING *`,
       [
         session.id,
         browserHash,
@@ -104,6 +93,12 @@ export async function joinPublicElection(
       ],
     )
   ).rows[0];
+  if (!admission)
+    throw new HttpError(
+      409,
+      "Thiết bị này đã tham gia cuộc bầu cử. Vui lòng dùng mã OTP ban đầu để mở lại phiên.",
+      "DEVICE_ALREADY_JOINED",
+    );
   await db.query(
     `UPDATE church.${otp ? "election_public_otps" : "election_public_sessions"} SET consumed_browser_hash=$2,consumed_at=COALESCE(consumed_at,now()) WHERE id=$1`,
     [otp?.id ?? session.id, browserHash],
@@ -165,7 +160,10 @@ export async function publicElectionAction(
           "Bạn đã gửi phiếu cho cuộc bầu cử này. Không thể gửi phiếu khác.",
           "ALREADY_VOTED",
         );
-      return publicSessionSnapshot(db, session, admission);
+      return publicSessionSnapshot(db, session, admission, {
+        id: existing.id,
+        submittedAt: new Date(existing.submitted_at).toISOString(),
+      });
     }
     if (!locationIsVerified(session, admission))
       throw new HttpError(
@@ -191,15 +189,18 @@ export async function publicElectionAction(
       admission,
       data.location,
     );
-    await db.query(
-      "INSERT INTO church.election_public_votes(admission_id,request_id,candidate_ids) VALUES($1,$2,$3)",
+    const saved = await db.query<{ id: string; submitted_at: Date }>(
+      "INSERT INTO church.election_public_votes(admission_id,request_id,candidate_ids) VALUES($1,$2,$3) RETURNING id,submitted_at",
       [
         admission.id,
         data.requestId,
         [...data.candidateIds].sort((a, b) => a - b),
       ],
     );
-    return publicSessionSnapshot(db, session, admission);
+    return publicSessionSnapshot(db, session, admission, {
+      id: saved.rows[0].id,
+      submittedAt: saved.rows[0].submitted_at.toISOString(),
+    });
   }
   throw new HttpError(405, "Chức năng không được hỗ trợ.");
 }

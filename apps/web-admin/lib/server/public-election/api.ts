@@ -2,7 +2,7 @@ import { publicRequestLocation } from "./request-location";
 import { z } from "zod";
 import { transaction } from "../db";
 import { assertOrigin, body, failure, HttpError, json } from "../http";
-import { rateLimit } from "../limits";
+import { measureRequest } from "../performance";
 import {
   publicBrowserCredential,
   publicCredentialHash,
@@ -16,14 +16,27 @@ import {
   getDeviceLockStatus,
 } from "./join-security";
 import { publicElectionConnection } from "./connection";
-export async function publicElectionApi(request: Request, path: string[]) {
+import { limitPublicElectionRequest } from "./rate-limits";
+import { publicElectionBusy, withPublicElectionCapacity } from "./capacity";
+
+export function publicElectionApi(request: Request, path: string[]) {
+  return measureRequest(request, () => handlePublicElectionApi(request, path));
+}
+
+async function handlePublicElectionApi(request: Request, path: string[]) {
   const browser = publicBrowserCredential(request);
-  const deviceId = getDeviceIdentifier(request);
+  const deviceId = getDeviceIdentifier(browser);
   const location = publicRequestLocation(request);
-  const ip = (request.headers.get("x-forwarded-for") ?? "local")
-    .split(",")[0]
-    .trim();
   let issueCookie = false;
+  const respond = (response: ReturnType<typeof json>) => {
+    if (issueCookie)
+      response.cookies.set(
+        publicVoterCookie(),
+        browser,
+        publicVoterCookieOptions,
+      );
+    return response;
+  };
   try {
     const [id, action = ""] = path;
     const device =
@@ -43,104 +56,101 @@ export async function publicElectionApi(request: Request, path: string[]) {
           (request.method === "POST" &&
             ["location", "votes", "connection"].includes(action))));
     if (!valid) throw new HttpError(404, "Không tìm thấy chức năng.");
-    if (request.method === "POST") {
-      assertOrigin(request);
+    if (request.method === "POST") assertOrigin(request);
+    if (request.method === "POST" || device) {
       if (
         request.headers.get("X-Church-CSRF") !== "1" ||
         request.headers.get("sec-fetch-site") === "cross-site"
       )
         throw new HttpError(403, "Nguồn yêu cầu không hợp lệ.");
-      if (action === "connection") {
-        await rateLimit(
-          `public-election-connection:${publicCredentialHash("voter", browser)}`,
-          60,
-        );
-        await rateLimit(`public-election-connection-ip:${ip}`, 3000);
-      } else if (id === "join") {
-        issueCookie = true;
-        await rateLimit(
-          `public-election-join:${publicCredentialHash("voter", deviceId)}`,
-          20,
-        );
-        await rateLimit(`public-election-join-ip:${ip}`, 1200);
-      } else
-        await rateLimit(
-          `public-election-write:${id}:${publicCredentialHash("voter", browser)}`,
-          60,
-        );
     }
-    if (device) {
-      if (
-        request.headers.get("X-Church-CSRF") !== "1" ||
-        request.headers.get("sec-fetch-site") === "cross-site"
-      )
-        throw new HttpError(403, "Nguồn yêu cầu không hợp lệ.");
-      // Also return lock status for immediate hydration
-      const lockStatus = await transaction(async (db) =>
-        getDeviceLockStatus(db, deviceId),
-      );
-      const response = json({ ready: true, lockStatus });
-      response.cookies.set(
-        publicVoterCookie(),
-        browser,
-        publicVoterCookieOptions,
-      );
-      return response;
-    }
-    if (lockStatus) {
-      const value = await transaction(async (db) =>
-        getDeviceLockStatus(db, deviceId),
-      );
-      return json(value);
-    }
+    issueCookie = device || id === "join";
     const input = request.method === "POST" ? await body(request, 16384) : {};
-    const value = await transaction(async (db) =>
-      action === "connection"
-        ? publicElectionConnection(db, browser, id, input)
-        : id === "join"
-          ? attemptPublicElectionJoin(
-              db,
-              browser,
-              input,
-              deviceId,
-              location.clientIp,
-              location,
-            )
-          : publicElectionAction(
-              db,
-              browser,
-              id,
-              action,
-              request.method,
-              input,
-            ),
-    );
-    // Expected join failures are returned, so security state commits before HTTP errors.
+    const value = await withPublicElectionCapacity(async () => {
+      if (request.method === "POST")
+        await limitPublicElectionRequest(
+          publicCredentialHash("voter", browser),
+          location.clientIp ?? "local",
+          id === "join"
+            ? "join"
+            : action === "connection"
+              ? "connection"
+              : "write",
+        );
+      return transaction(async (db) => {
+        // Keep a slow lock/query from occupying the entire public request pool.
+        await db.query(
+          "SET LOCAL lock_timeout='1500ms'; SET LOCAL statement_timeout='5000ms'",
+        );
+        if (device)
+          return {
+            ready: true,
+            lockStatus: await getDeviceLockStatus(db, deviceId),
+          };
+        if (lockStatus) return getDeviceLockStatus(db, deviceId);
+        if (action === "connection")
+          return publicElectionConnection(db, browser, id, input);
+        if (id === "join")
+          return attemptPublicElectionJoin(
+            db,
+            browser,
+            input,
+            deviceId,
+            location.clientIp,
+            location,
+          );
+        return publicElectionAction(
+          db,
+          browser,
+          id,
+          action,
+          request.method,
+          input,
+        );
+      });
+    }, request.signal);
+    // Expected join errors are returned to commit counters and security logs.
     if (value instanceof HttpError) throw value;
-    const response = json(value);
-    if (issueCookie)
-      response.cookies.set(
-        publicVoterCookie(),
-        browser,
-        publicVoterCookieOptions,
-      );
-    return response;
+    return respond(json(value));
   } catch (error) {
-    const response = failure(
-      (error as { code?: string })?.code === "23505"
+    const code = (error as { code?: string })?.code;
+    const overloaded =
+      ["55P03", "57014", "40P01", "40001", "53300"].includes(code ?? "") ||
+      (error instanceof Error &&
+        /timeout exceeded when trying to connect|connection terminated due to connection timeout/i.test(
+          error.message,
+        ));
+    const mapped = overloaded
+      ? publicElectionBusy()
+      : code === "23505"
         ? new HttpError(
             409,
             "Yêu cầu đã được sử dụng. Vui lòng tải lại trạng thái phiếu.",
             "DUPLICATE_REQUEST",
           )
-        : error,
-    );
-    if (issueCookie)
-      response.cookies.set(
-        publicVoterCookie(),
-        browser,
-        publicVoterCookieOptions,
+        : error;
+    const response = failure(mapped);
+    if (mapped instanceof HttpError && mapped.data?.retryAfterSeconds)
+      response.headers.set(
+        "Retry-After",
+        String(mapped.data.retryAfterSeconds),
       );
-    return response;
+    else if (
+      mapped instanceof HttpError &&
+      mapped.code === "OTP_LOCKED" &&
+      mapped.data?.lockedUntil
+    )
+      response.headers.set(
+        "Retry-After",
+        String(
+          Math.max(
+            1,
+            Math.ceil(
+              (Date.parse(mapped.data.lockedUntil) - Date.now()) / 1000,
+            ),
+          ),
+        ),
+      );
+    return respond(response);
   }
 }

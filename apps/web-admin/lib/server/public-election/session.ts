@@ -137,6 +137,7 @@ export async function publicSessionSnapshot(
   db: DB,
   session: any,
   admission: any,
+  knownReceipt?: PublicElectionSession["receipt"],
 ): Promise<PublicElectionSession> {
   if (new Date(admission.nonce_expires_at).getTime() <= Date.now()) {
     const row = (
@@ -151,12 +152,18 @@ export async function publicSessionSnapshot(
     ).rows[0];
     admission = row;
   }
-  const receipt = (
-    await db.query(
+  let receipt = knownReceipt;
+  if (receipt === undefined) {
+    const {
+      rows: [row],
+    } = await db.query<{ id: string; submitted_at: Date }>(
       "SELECT id,submitted_at FROM church.election_public_votes WHERE admission_id=$1",
       [admission.id],
-    )
-  ).rows[0];
+    );
+    receipt = row
+      ? { id: row.id, submittedAt: row.submitted_at.toISOString() }
+      : null;
+  }
   const status = publicPhase(session);
   const verified = Boolean(locationIsVerified(session, admission));
   return {
@@ -187,11 +194,6 @@ export async function publicSessionSnapshot(
       status === "open" && verified && !receipt
         ? await publicCandidates(db, session.election_id)
         : [],
-    receipt: receipt
-      ? {
-          id: receipt.id,
-          submittedAt: new Date(receipt.submitted_at).toISOString(),
-        }
-      : null,
+    receipt,
   };
 }

@@ -11,29 +11,17 @@ import {
   useManualChecking,
   useReopenRound,
   usePrepareNextElection,
-  useScrutineers,
-  useAssignScrutineers,
   useRoundDetail,
   useRoundResults,
-  useVoidTicket,
-  useVoidOnlineTicket,
-  useElectionAudit,
   useTickets,
 } from "../use-elections";
 import type {
   ElectionRoundDetail,
   ElectionCandidate,
-  ElectionRound,
-  ElectionPhase,
 } from "../../domain/types";
-import { electionPhaseFromRound, canCheckElection } from "../../domain/rules";
+import { canCheckElection } from "../../domain/rules";
 import { createElectionPolling } from "../../polling";
 import { localMeta } from "../../local-election";
-import { downloadElectionFile } from "../../local-election";
-import { logElectionAction } from "../../local-election";
-import { downloadElectionFile as download } from "../../local-election";
-const errorMessage = (error: unknown) =>
-  error instanceof Error ? error.message : "Không thể xử lý yêu cầu.";
 
 /**
  * Orchestration hooks - combine queries, mutations, and local state
@@ -121,7 +109,6 @@ export function useElectionPage() {
 }
 
 export function useRoundManagement(roundId: number) {
-  const user = useAuth()?.user;
   const queryClient = useQueryClient();
   const [users, setUsers] = useState<string[]>([]);
   const [candidates, setCandidates] = useState<any[]>([]);
@@ -133,14 +120,12 @@ export function useRoundManagement(roundId: number) {
   const [carry, setCarry] = useState<number[]>([]);
 
   const roundDetail = useRoundDetail(roundId);
-  const roundResults = useRoundResults(roundId);
   const configureMutation = useConfigureRound();
   const startMutation = useStartRound();
   const stopMutation = useStopRound();
   const manualMutation = useManualChecking();
   const reopenMutation = useReopenRound();
   const prepareMutation = usePrepareNextElection();
-  const scrutineersQuery = useScrutineers(roundId); // Need electionId
 
   const round = roundDetail.data?.round;
 
@@ -296,7 +281,7 @@ export function useResultsView(roundId: number) {
           : b.votes - a.votes,
     );
 
-  const handleExport = async (format: "pdf" | "xlsx") => {
+  const handleExport = async () => {
     // Would call download API
   };
 
@@ -316,7 +301,6 @@ export function useResultsView(roundId: number) {
 
 export function useTicketEntry(roundId: number, standalone = false) {
   const user = useAuth()?.user;
-  const queryClient = useQueryClient();
   const [selected, setSelected] = useState<number[]>([]);
   const [query, setQuery] = useState("");
   const [saving, setSaving] = useState(false);
@@ -327,11 +311,8 @@ export function useTicketEntry(roundId: number, standalone = false) {
 
   const ticketsQuery = useTickets(roundId);
   const roundDetail = useRoundDetail(roundId);
-  const voidMutation = useVoidTicket();
-  const voidOnlineMutation = useVoidOnlineTicket();
 
   const round = roundDetail.data?.round;
-  const tickets = ticketsQuery.data?.items ?? [];
 
   useEffect(() => {
     setReady(!!round && canCheckElection(round));
@@ -402,7 +383,6 @@ export function useTicketEntry(roundId: number, standalone = false) {
 
 export function useScrutineerPage() {
   const user = useAuth()?.user;
-  const queryClient = useQueryClient();
   const [roundId, setRoundId] = useState(0);
   const [electionId, setElectionId] = useState(0);
   const [rounds, setRounds] = useState<any[]>([]);

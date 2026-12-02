@@ -120,15 +120,15 @@ resumable through their existing session URL.
 The public client displays these server messages. Security records are stored in
 the dedicated table; they are not added to an election's member activity list.
 
-**Lock scope and deadlines:** OTP join guards use a SHA-256 signature of the
-proxy-provided client IP and normalized User-Agent, independently of the HttpOnly
-admission cookie. Normal tabs and private windows on the same IP with the same
-browser signature therefore share failures and the same lock deadline. The guard
-is global across elections because an unknown OTP cannot identify an election.
-It is not proof of a physical device: different IPs or browser signatures have
-different guards, and matching browsers behind a shared IP can share a lock.
-The deployment proxy must replace untrusted forwarded-IP headers. Admission,
-connection checks and ballots retain their separate cookie-based identity.
+**Lock scope and deadlines:** OTP join guards now use a versioned SHA-256 hash of
+the HttpOnly browser credential. Normal tabs sharing that cookie share failures;
+independent browsers and private windows do not inherit another voter's lock merely
+because they share Wi-Fi or a User-Agent. The guard remains global across elections
+because an unknown OTP cannot identify an election. Historical network-signature
+guards remain stored but do not apply to the versioned browser scope. Clearing
+browser data changes this identity, so it is not proof of a physical device.
+Broader network request ceilings still protect the service. The deployment proxy
+must replace untrusted forwarded-IP headers.
 
 `locked_until` remains a PostgreSQL `timestamptz` in the existing migration-065
 guard table. The third wrong attempt sets it once; already-locked joins return
@@ -141,16 +141,15 @@ same absolute UTC ISO timestamp from the database.
 The entry form waits for a successful device read before accepting an OTP, with a
 retry action when that read fails. `use-public-join-lock.ts` owns the TanStack Query
 read, initial hydration, storage/BroadcastChannel notifications, focus/visibility
-refresh and five-second foreground polling while on the entry screen. Private
-windows have isolated browser messaging, so existing private windows discover
-changes through polling or focus; a newly opened window reads the lock immediately.
+refresh and five-second foreground polling only while the browser is locked.
+Unlocked entry screens have no recurring lock-status timer. Private windows have
+independent cookies/locks; normal tabs synchronize through browser messages and
+focus revalidation. A newly opened window reads its own lock immediately.
 `join-card.tsx` only renders the deadline countdown from `lockedUntil - Date.now()`;
 it does not invent a new duration. Leaving or restoring an admitted session does
 not clear a server lock. Existing admissions remain usable during a join lockout.
-No database migration is added by this synchronization fix; migration 065 is
-still required. Previously stored cookie-keyed guards cannot be mapped to a
-network signature without the originating request and are not retroactively
-converted.
+No database migration is needed for this scope change; migration 065 remains
+required. Historical guards and security records are retained rather than rewritten.
 
 Validation: workspace typechecking only. No automated or manual tests were added
 or run under the current project instructions.
@@ -254,3 +253,91 @@ no restore or application tests were performed.
 Private backup and migration receipts are retained under
 `.local-data/production-migrations/2026-12-01T21-45-37.924Z/`, with the encryption
 key kept separately under `.local-data/production-backup-keys/`.
+
+### Capacity and retry behavior for 3,000 voters
+
+The public election API now uses browser-scoped rate limits and a bounded request
+queue. It does not treat an IP/User-Agent pair as one voter. Network counters use
+16 stable browser-hash shards to avoid a single shared-Wi-Fi counter row becoming
+a serialization point. The existing PostgreSQL `login_limits` table supplies
+atomic counters shared by application instances; no new migration or external
+cache is required.
+
+| Operation                           | Browser quota       | Shared-IP ceiling across 16 shards |
+| ----------------------------------- | ------------------- | ---------------------------------- |
+| OTP join                            | 30 requests/minute  | 12,000 requests/15 minutes         |
+| Connection diagnostics              | 120 requests/minute | 36,000 requests/15 minutes         |
+| Location and ballot writes combined | 120 requests/minute | 12,000 requests/15 minutes         |
+
+Each network shard has an independent ceiling (750 requests for join/write,
+2,250 for diagnostics), so the aggregate values describe the total budget, not a
+guarantee of uniform distribution. A normal 3,000-voter election needs about
+3,000 joins, 9,000 diagnostic calls and 6,000 location/ballot writes, leaving retry
+headroom. These are abuse ceilings, not hosting throughput guarantees. They apply
+across elections on that network. Deployment proxies must sanitize forwarded IP
+headers, and edge abuse protection should remain enabled.
+
+Batch OTP joins lock the individual code instead of exclusively locking the
+public-session row for every voter. A conditional admission upsert atomically
+preserves the original browser/OTP binding before consuming a code. Competing
+codes cannot steal an admission or consume a losing code. The legacy single
+session PIN still uses the exclusive session lock. Shared election/session locks,
+database uniqueness constraints and ballot triggers retain lifecycle ordering,
+single-use OTPs and one immutable vote per admission.
+
+Public requests expose the existing `Server-Timing` metrics and optional sanitized
+`PERFORMANCE_LOGGING` output. The feature bounds database demand per application
+instance with these settings:
+
+| Setting                         | Default              | Maximum   |
+| ------------------------------- | -------------------- | --------- |
+| `PUBLIC_ELECTION_CONCURRENCY`   | 32 active requests   | 200       |
+| `PUBLIC_ELECTION_QUEUE_SIZE`    | 256 waiting requests | 3,000     |
+| `PUBLIC_ELECTION_QUEUE_WAIT_MS` | 1,500 ms             | 10,000 ms |
+
+Overflow and expired queue waits return HTTP 503 with `PUBLIC_BUSY` and
+`Retry-After: 1`; they do not imply that a ballot was received or that a voter is
+ineligible. Counter/domain lock waits are bounded at 1,500 ms, and domain SQL
+statements at 5,000 ms. Quota exhaustion returns `PUBLIC_RATE_LIMITED` with the
+remaining fixed-window wait in `Retry-After` and `data.retryAfterSeconds`.
+Wrong-OTP lockout remains the distinct `OTP_LOCKED` error with its authoritative
+deadline. Transient contention does not increment wrong-code counters.
+
+The client retries transient transport/service failures with exponential backoff,
+jitter, a maximum of eight attempts and a 30-second request retry budget. It
+honors short `Retry-After` responses, never automatically retries OTP lockout or
+ordinary validation failures, and cancels pending work on navigation. Repeated
+ballot requests keep the same request ID and selections. A lost acknowledgment
+can recover the receipt through a session read, even after online intake closes.
+The UI clears its draft only after receiving an authoritative receipt.
+
+Location writes rotate their nonce, so recovery refreshes the server challenge
+and obtains a fresh position before retrying. Diagnostic final reports allow the
+same 30-second retry budget rather than rejecting valid checks after five seconds
+of overload. Existing two-ACK, cookie, location and final-submission verification
+remain required. These are bounded foreground retries, not an offline ballot
+queue. Leaving the page preserves the draft without scheduling a background vote.
+Successful device initialization is reused, fresh challenges avoid redundant
+session reads, and unlocked OTP-entry screens do not poll continuously.
+
+The database pool default is unchanged. Coordinate per-instance concurrency and
+pool sizes with the connection budget across **all** deployed instances. Raising
+every instance's pool size can exhaust PostgreSQL rather than improve capacity.
+Deploy client and API together to enable the retry behavior; do not increase
+queue sizes to hide a sustained capacity deficit.
+
+Local validation on 2 December 2026 used the production API build, the default
+10-connection database pool and a QA database clone. Three thousand browsers with
+the same IP/User-Agent completed simultaneous OTP joins and ballot submissions
+with zero final rate-limit rejections. The submission burst completed in about
+10.3 seconds including retries. A separate test ran 3,000 complete journeys
+concurrently in about 21.8 seconds, with exact stored counts/tallies and successful
+diagnostics. At 50 new journeys/second for 60 seconds, all 3,000 completed and the
+submission endpoint p95 was 32 ms. These local timings are not production-hosting
+capacity guarantees or a multi-hour soak result.
+
+Chrome checks covered repeated overload, lost location/vote acknowledgments,
+same-network lock isolation, canceled offline retries, receipt restoration and
+closure between commit and acknowledgment. Database fault checks covered rollback,
+lock deadlines and quota-window expiry. Sanitized reports and replay harnesses are
+retained locally under `.local-data/election-capacity-2026-12-02/`.

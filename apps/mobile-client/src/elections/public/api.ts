@@ -7,15 +7,62 @@ export class PublicElectionError extends Error {
     message: string,
     public status: number,
     public code?: string,
-    public data?: { lockedUntil?: string | null },
+    public data?: { lockedUntil?: string | null; retryAfterSeconds?: number },
   ) {
     super(message);
   }
 }
+export function isRetryablePublicError(error: unknown) {
+  return (
+    error instanceof PublicElectionError &&
+    ([
+      "NETWORK_FAILURE",
+      "NETWORK_TIMEOUT",
+      "INVALID_RESPONSE",
+      "PUBLIC_BUSY",
+      "DATABASE_CONNECTION_FAILED",
+      "DATABASE_CONNECTION_LIMIT",
+      "DATABASE_UNAVAILABLE",
+      "SERVICE_UNAVAILABLE",
+    ].includes(error.code ?? "") ||
+      (error.code === "PUBLIC_RATE_LIMITED" &&
+        (error.data?.retryAfterSeconds ?? 60) <= 5) ||
+      [502, 504].includes(error.status))
+  );
+}
+
+export function publicRetryDelay(error: unknown, attempt: number) {
+  const retryAfter =
+    error instanceof PublicElectionError
+      ? (error.data?.retryAfterSeconds ?? 0) * 1000
+      : 0;
+  return (
+    Math.max(retryAfter, Math.min(4000, 250 * 2 ** attempt)) +
+    Math.random() * 500
+  );
+}
+
+export function waitForPublicRetry(milliseconds: number, signal?: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    const abort = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", abort);
+      reject(new DOMException("Đã hủy yêu cầu.", "AbortError"));
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", abort);
+      resolve();
+    }, milliseconds);
+    signal?.addEventListener("abort", abort, { once: true });
+    if (signal?.aborted) abort();
+  });
+}
+
 async function performPublicElectionRequest<T>(
   path: string,
   input?: unknown,
   signal?: AbortSignal,
+  timeoutMs = 15000,
 ): Promise<T> {
   const controller = new AbortController();
   let timedOut = false;
@@ -25,7 +72,7 @@ async function performPublicElectionRequest<T>(
   const timer = setTimeout(() => {
     timedOut = true;
     controller.abort();
-  }, 15000);
+  }, timeoutMs);
   try {
     const response = await fetch(`/api/public/elections/${path}`, {
       method: input === undefined ? "GET" : "POST",
@@ -46,7 +93,12 @@ async function performPublicElectionRequest<T>(
         data?.message ?? "Không thể kết nối phiên bầu cử. Vui lòng thử lại.",
         response.status,
         data?.code,
-        data?.data,
+        {
+          ...data?.data,
+          retryAfterSeconds:
+            Number(response.headers.get("Retry-After")) ||
+            data?.data?.retryAfterSeconds,
+        },
       );
     if (!data)
       throw new PublicElectionError(
@@ -74,6 +126,45 @@ async function performPublicElectionRequest<T>(
     signal?.removeEventListener("abort", abort);
   }
 }
+
+async function retryPublicElectionRequest<T>(
+  path: string,
+  input?: unknown,
+  signal?: AbortSignal,
+) {
+  const deadline = Date.now() + 30000;
+  // Location writes rotate a nonce. Their caller refreshes the challenge before
+  // retrying; other writes here have durable, idempotent identities.
+  const retryableOperation =
+    input === undefined ||
+    path === "join" ||
+    path.endsWith("/votes") ||
+    path.endsWith("/connection");
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await performPublicElectionRequest<T>(
+        path,
+        input,
+        signal,
+        Math.max(1, Math.min(15000, deadline - Date.now())),
+      );
+    } catch (error) {
+      if (
+        signal?.aborted ||
+        !retryableOperation ||
+        !isRetryablePublicError(error) ||
+        attempt >= 7
+      )
+        throw error;
+      const delay = publicRetryDelay(error, attempt);
+      if (Date.now() + delay >= deadline) throw error;
+      await waitForPublicRetry(delay, signal);
+    }
+  }
+}
+
+let deviceReady = false;
+let initializingDevice: Promise<void> | undefined;
 /** Establish the HttpOnly device cookie before OTP validation, shared across tabs. */
 export async function publicElectionRequest<T>(
   path: string,
@@ -81,20 +172,36 @@ export async function publicElectionRequest<T>(
   signal?: AbortSignal,
 ): Promise<T> {
   if (path !== "join" && path !== "device")
-    return performPublicElectionRequest<T>(path, input, signal);
+    return retryPublicElectionRequest<T>(path, input, signal);
   const join = async () => {
-    if (path === "device")
-      return performPublicElectionRequest<T>(path, input, signal);
-    await performPublicElectionRequest<PublicElectionDevice>(
-      "device",
-      undefined,
-      signal,
-    );
-    return performPublicElectionRequest<T>(path, input, signal);
+    if (path === "device") {
+      const value = await retryPublicElectionRequest<T>(path, input, signal);
+      deviceReady = true;
+      return value;
+    }
+    if (!deviceReady) {
+      initializingDevice ??= retryPublicElectionRequest<PublicElectionDevice>(
+        "device",
+        undefined,
+        signal,
+      )
+        .then(() => {
+          deviceReady = true;
+        })
+        .finally(() => {
+          initializingDevice = undefined;
+        });
+      await initializingDevice;
+    }
+    return retryPublicElectionRequest<T>(path, input, signal);
   };
   // Serialize first entry across tabs so concurrent joins use the same cookie.
   if (navigator.locks?.request)
-    return navigator.locks.request("church-public-election-join", join);
+    return navigator.locks.request(
+      "church-public-election-join",
+      { signal },
+      join,
+    );
   return join();
 }
 

@@ -8,7 +8,7 @@ import {
 } from "@org/core";
 import type { z } from "zod";
 import { publicElectionRequest, PublicElectionError } from "./api";
-import { currentElectionLocation, positionInput } from "./location";
+import { verifyPublicElectionLocation } from "./location-verification";
 type Report = Extract<
   z.infer<typeof PublicConnectionInput>,
   { stage: "result" }
@@ -65,7 +65,9 @@ async function sendReport(
   const abort = () => controller.abort();
   signal.addEventListener("abort", abort, { once: true });
   if (signal.aborted) controller.abort();
-  const timer = setTimeout(abort, 5000);
+  // Match the request retry budget so a busy final report does not turn valid
+  // GPS/ACK checks into an eligibility failure after only five seconds.
+  const timer = setTimeout(abort, 30000);
   try {
     return PublicConnectionResult.parse(
       await publicElectionRequest(
@@ -217,28 +219,23 @@ export async function checkPublicElectionConnection(
         if (locationPermission === "denied") reason = "location_denied";
         else {
           try {
-            const fresh = await publicElectionRequest<PublicElectionSession>(
-              session.id,
-              undefined,
+            const verified = await verifyPublicElectionLocation(
+              session,
               signal,
             );
+            const fresh = verified.session;
             if (
               fresh.electionId !== session.electionId ||
               fresh.id !== session.id
             )
               throw new Error("ACK_MISMATCH");
-            const point = await currentElectionLocation();
+            const point = verified.position;
             distanceMeters = electionDistanceMeters(fresh.point, point.coords);
             accuracyMeters = point.coords.accuracy;
             radiusMeters = fresh.radiusMeters;
             maximumAccuracyMeters = fresh.maximumAccuracyMeters;
             locationPermission = "granted";
-            verifiedSession =
-              await publicElectionRequest<PublicElectionSession>(
-                `${session.id}/location`,
-                positionInput(point, fresh.challenge.nonce),
-                signal,
-              );
+            verifiedSession = fresh;
           } catch (error) {
             reason = errorReason(error);
             errorMessage =

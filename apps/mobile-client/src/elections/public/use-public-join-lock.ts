@@ -3,8 +3,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { PublicElectionDevice } from "@org/core";
 import { readPublicElectionDevice, publicErrorMessage } from "./api";
 
-const queryKey = ["public-election", "join-lock"] as const;
-const syncKey = "election-device-lock";
+const queryKey = ["public-election", "join-lock", "browser-v2"] as const;
+const syncKey = "election-browser-lock-v2";
 
 /** The server owns lock expiry; browser messages only accelerate revalidation. */
 export function usePublicJoinLock(active: boolean) {
@@ -18,8 +18,11 @@ export function usePublicJoinLock(active: boolean) {
     refetchOnMount: "always",
     refetchOnWindowFocus: "always",
     refetchOnReconnect: "always",
-    // Private windows cannot receive storage/BroadcastChannel messages.
-    refetchInterval: active ? 5000 : false,
+    // Normal tabs share the cookie and broadcast lock changes. Private windows
+    // have their own admission/lock, so unlocked entry screens need no timer.
+    refetchInterval: active
+      ? (query) => (query.state.data?.lockStatus.locked ? 5000 : false)
+      : false,
     refetchIntervalInBackground: false,
   });
   const applyLockedUntil = useCallback(
