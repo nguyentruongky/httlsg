@@ -433,12 +433,11 @@ not restrict database owners/superusers or make the database tamper-proof.
    call the route with `Authorization: Bearer <secret>`.
    Successful/expected-error election writes also schedule a best-effort delivery
    after the response. Missing Axiom configuration retains events locally.
-4. In the election's **Log sự kiện** tab, use **Nhật ký độc lập · Axiom**. The
-   panel shows pending, failed and delivered counts. It includes unscoped OTP
-   events shared across elections. **Gửi nhật ký đang chờ** attempts due events
-   for this election and unscoped access events; it respects retry backoff.
-5. After closing voting, wait for pending events to reach zero and select
-   **Đối chiếu với Axiom**. Download the JSON details for the review record.
+4. The **Nhật ký độc lập · Axiom** panel is hidden from **Log sự kiện**.
+   Opening the tab no longer mounts its status-query hook. Server-side audit
+   capture, delivery and reconciliation endpoints remain available.
+5. **Log sự kiện** summary cards scroll horizontally on mobile at a fixed
+   readable width; larger screens retain the three-column grid.
 
 Delivery claims up to 100 events per batch, with a 60-second lease and
 `FOR UPDATE SKIP LOCKED`, then releases the database connection before the HTTP

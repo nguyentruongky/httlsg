@@ -1,17 +1,17 @@
 # Graph Report - church-management  (2026-12-04)
 
 ## Corpus Check
-- 749 files · ~319,756 words
+- 749 files · ~319,765 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 7 file(s) not represented in the graph (top: .webmanifest 3, (none) 2, .example 1)
 
 ## Summary
-- 3835 nodes · 12770 edges · 178 communities (151 shown, 27 thin omitted)
+- 3835 nodes · 12767 edges · 178 communities (151 shown, 27 thin omitted)
 - Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 249 edges (avg confidence: 0.9)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `1ac62796`
+- Built from commit: `80bc7704`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -38,7 +38,7 @@
 - election-api.ts
 - public-election/api.ts
 - demo.ts
-- createElectionPolling
+- ElectionDetailView.tsx
 - server/schedules.ts
 - use-workspace-route.ts
 - server/calendar.ts
@@ -52,10 +52,10 @@
 - reception-table.tsx
 - election-admin-page.tsx
 - Architecture and integration guide
-- src/index.ts
+- downloadElectionFile
 - main.tsx
 - rules.ts
-- worship-review-page.tsx
+- Button
 - role-assign-dialog.tsx
 - join-security.ts
 - package.json
@@ -91,7 +91,7 @@
 - personnel-missions.ts
 - Architecture and code organization
 - Worship programs: automatic email updates and phone-ready Viber drafts
-- qr-entry.tsx
+- use-external-audit.ts
 - pwa-settings.tsx
 - src/member-sync.ts
 - @prisma/composer
@@ -193,7 +193,7 @@
 ## God Nodes (most connected - your core abstractions)
 1. `Button()` - 257 edges
 2. `HttpError` - 238 edges
-3. `apiRequest()` - 163 edges
+3. `apiRequest()` - 162 edges
 4. `failure()` - 130 edges
 5. `json()` - 116 edges
 6. `withActor()` - 115 edges
@@ -205,14 +205,14 @@
 ## Surprising Connections (you probably didn't know these)
 - `4. Database (PostgreSQL, schema `church`)` --references--> `AccessRole`  [INFERRED]
   AGENTS.md → packages/core/src/auth-contract.ts
+- `Assigned normal-user access` --references--> `electionAdmin()`  [INFERRED]
+  docs/election.md → packages/core/src/elections.ts
+- `Follow an event save` --references--> `calendarApi()`  [INFERRED]
+  docs/architecture.md → apps/web-admin/lib/server/calendar-api.ts
 - `Filter navigation and age contract` --references--> `getAge()`  [INFERRED]
   docs/architecture-history.md → packages/core/src/age.ts
 - `People-in-charge detection` --references--> `matchEventResponsibilities()`  [INFERRED]
   docs/worship-programs.md → packages/core/src/event-responsibility.ts
-- `8. Calendar Contribution Review Workflow` --references--> `CalendarReviewPage()`  [INFERRED]
-  AGENTS.md → apps/mobile-client/src/calendar/calendar-review-page.tsx
-- `Follow an event save` --references--> `calendarApi()`  [INFERRED]
-  docs/architecture.md → apps/web-admin/lib/server/calendar-api.ts
 
 ## Import Cycles
 - None detected.
@@ -264,16 +264,16 @@ Cohesion: 0.10
 Nodes (22): DELETE, GET(), mutate(), PATCH, POST, runtime, GET(), runtime (+14 more)
 
 ### Community 11 - "Input"
-Cohesion: 0.06
-Nodes (47): DateInput(), formatDate(), AreaPicker(), DepartmentChoices(), LocationPicker(), Option, ProfileChoiceList(), DropdownBox() (+39 more)
+Cohesion: 0.07
+Nodes (38): DateInput(), formatDate(), AreaPicker(), DepartmentChoices(), LocationPicker(), Option, ProfileChoiceList(), DropdownBox() (+30 more)
 
 ### Community 12 - "src/quarterly-work.ts"
 Cohesion: 0.10
 Nodes (50): draftKey(), ScheduleEditor(), download(), requestAction(), update(), stableKey(), POST(), runtime (+42 more)
 
 ### Community 13 - "candidate-manager.tsx"
-Cohesion: 0.14
-Nodes (17): CandidateManager, post(), AddResult, CandidateAddDialog(), CandidateAddDialogProps, CandidateEmptyState(), CandidateFilterList(), CandidateFilterListProps (+9 more)
+Cohesion: 0.11
+Nodes (21): CandidateManager, post(), AddResult, CandidateAddDialog(), CandidateAddDialogProps, CandidateEmptyState(), CandidateFilterList(), CandidateFilterListProps (+13 more)
 
 ### Community 14 - "Church Management Platform — Agent Documentation"
 Cohesion: 0.12
@@ -281,7 +281,7 @@ Nodes (15): 10. Adding a New API Endpoint (Web Admin), 11. Adding a New Database
 
 ### Community 15 - "apiRequest"
 Cohesion: 0.07
-Nodes (65): 5.1 Shared Core (`packages/core/src/`), AccountCredentials(), CalendarContribution, CalendarReviewPage(), downloadCsv(), useDepartmentRoster(), InviteDialog(), ListControls() (+57 more)
+Nodes (55): 5.1 Shared Core (`packages/core/src/`), downloadCsv(), formatCsv(), useDepartmentRoster(), ListControls(), ListPageHeader(), ListResultsSummary(), ListSearchToolbar() (+47 more)
 
 ### Community 16 - "devDependencies"
 Cohesion: 0.13
@@ -307,9 +307,9 @@ Nodes (30): JoinInput, joinPublicElection(), publicElectionAction(), handlePubli
 Cohesion: 0.05
 Nodes (59): Membership, Shared model, historyActor(), key(), memory, read(), seed(), Snapshot (+51 more)
 
-### Community 22 - "createElectionPolling"
-Cohesion: 0.14
-Nodes (15): electionApi, localElection, createElectionPolling(), navigation(), refresh(), resume(), schedule(), stop() (+7 more)
+### Community 22 - "ElectionDetailView.tsx"
+Cohesion: 0.07
+Nodes (29): ElectionDetailView(), ElectionDetailViewProps, Run, ElectionSettingsTabs(), ElectionSettingsTabsProps, SettingsResponse, SubTabId, ElectionTabs() (+21 more)
 
 ### Community 23 - "server/schedules.ts"
 Cohesion: 0.13
@@ -328,8 +328,8 @@ Cohesion: 0.09
 Nodes (24): Context, GET(), POST(), runtime, POST(), runtime, GET(), POST() (+16 more)
 
 ### Community 27 - "apiRequest"
-Cohesion: 0.04
-Nodes (67): ApplicationSettings(), Notifications, SettingsDestination, SettingsLink(), settingsPages, AutoLoadMore(), CalendarExport(), Preview (+59 more)
+Cohesion: 0.05
+Nodes (91): ApplicationSettings(), Notifications, SettingsDestination, SettingsLink(), settingsPages, AutoLoadMore(), CalendarExport(), Preview (+83 more)
 
 ### Community 28 - "ui/package.json"
 Cohesion: 0.10
@@ -344,8 +344,8 @@ Cohesion: 0.31
 Nodes (10): AuthFrame(), dismissKeyboard(), ClientAuthGate(), LoginForm(), LoginPage(), PageLoading(), PasswordSetupForm(), PasswordSetupPage() (+2 more)
 
 ### Community 31 - "ref_lucide_react"
-Cohesion: 0.07
-Nodes (35): ConnectionIssue(), CandidateEmptyStateProps, CandidateToolbarProps, FilterChip, FilterChips(), memberFilterChips(), ListLoading(), DirectoryCards() (+27 more)
+Cohesion: 0.06
+Nodes (45): ConnectionIssue(), CandidateEmptyStateProps, CandidateToolbarProps, FilterChip, FilterChips(), memberFilterChips(), ListLoading(), ClientError() (+37 more)
 
 ### Community 32 - "scripts"
 Cohesion: 0.09
@@ -356,16 +356,16 @@ Cohesion: 0.21
 Nodes (14): ReceptionCellTextarea(), ReceptionTable(), content(), errorCell(), useKeyboardScrollSpace(), blur(), focus(), restore() (+6 more)
 
 ### Community 34 - "election-admin-page.tsx"
-Cohesion: 0.19
-Nodes (10): CreateElectionDialog(), CreateElectionDialogProps, ElectionCard(), ElectionCardProps, ElectionListHeader(), ElectionListHeaderProps, ElectionListView(), ElectionListViewProps (+2 more)
+Cohesion: 0.14
+Nodes (12): CreateElectionDialog(), CreateElectionDialogProps, ElectionCard(), ElectionCardProps, ElectionListHeader(), ElectionListHeaderProps, ElectionListView(), ElectionListViewProps (+4 more)
 
 ### Community 35 - "Architecture and integration guide"
 Cohesion: 0.13
 Nodes (15): API contract to replace the demo adapter, Architecture and integration guide, Authorization matrix, Client state and real-time, Custom mobile dropdowns and type scale, Design and deployment, Filter navigation and age contract, Inline fields and department roles (+7 more)
 
-### Community 36 - "src/index.ts"
-Cohesion: 0.10
-Nodes (31): AnimatedSheetContent(), FieldEditor(), InlineMemberField(), ClientError(), roleLabels, statusLabels, Action, MemberCardMenu() (+23 more)
+### Community 36 - "downloadElectionFile"
+Cohesion: 0.24
+Nodes (11): download(), downloadElectionFile(), openDocument(), download(), printTeamMinutes(), ScrutineerExportKind, exportScrutineerJson(), filename() (+3 more)
 
 ### Community 37 - "main.tsx"
 Cohesion: 0.11
@@ -375,13 +375,13 @@ Nodes (8): client, root, start(), PageErrorBoundary, Context, InstallEvent, PwaR
 Cohesion: 0.07
 Nodes (8): calculateElectionStats(), calculatePendingCount(), calculateRankings(), meetsMinimumThreshold(), selectByMinimumThreshold(), selectTopCandidates(), ElectionProgress, ElectionRoundDetail
 
-### Community 39 - "worship-review-page.tsx"
-Cohesion: 0.10
-Nodes (24): CalendarToolbar(), useWorshipContributions(), WorshipContributions(), WorshipContributionsBadge(), worshipContributionsKey, WorshipDraft, Edit, LocalSession (+16 more)
+### Community 39 - "Button"
+Cohesion: 0.07
+Nodes (36): CalendarToolbar(), useWorshipContributions(), WorshipContributions(), WorshipContributionsBadge(), worshipContributionsKey, DepartmentMembersToolbar(), DepartmentMenu(), Election (+28 more)
 
 ### Community 40 - "role-assign-dialog.tsx"
-Cohesion: 0.07
-Nodes (36): formatCsv(), MemberRoleAssignment(), MemberUpdateResult, getPersonnelMissions(), savePersonnelMissions(), personnelCollator, personnelCsv(), sortPersonnelDepartments() (+28 more)
+Cohesion: 0.08
+Nodes (27): AuditProps, Run, MemberUpdateResult, getPersonnelMissions(), savePersonnelMissions(), MissionSelect(), collect(), DraftMission (+19 more)
 
 ### Community 41 - "join-security.ts"
 Cohesion: 0.26
@@ -428,8 +428,8 @@ Cohesion: 0.23
 Nodes (15): CalendarCreateContext, persistNewCalendarEvent(), eventDto(), iso(), calendarEvent(), listCalendarEvents(), lockCalendarReviewEvents(), CalendarEventRow (+7 more)
 
 ### Community 52 - "LoadingView"
-Cohesion: 0.21
-Nodes (14): BottomNav(), BottomNavProps, ClosedStateView(), ClosedStateViewProps, DraftStateView(), DraftStateViewProps, ManualTicketEntryPage(), RoundSelector() (+6 more)
+Cohesion: 0.12
+Nodes (25): BottomNav(), BottomNavProps, ClosedStateView(), ClosedStateViewProps, DraftStateView(), DraftStateViewProps, MainContent(), MainContentProps (+17 more)
 
 ### Community 53 - "domain/types.ts"
 Cohesion: 0.09
@@ -452,8 +452,8 @@ Cohesion: 0.05
 Nodes (38): Administrative features, Applications and request flow, Architecture, Authentication and persistent sessions, Authentication endpoints, Backup, archival, and handoff, Church Member Management, Confidential history (+30 more)
 
 ### Community 58 - "Button"
-Cohesion: 0.07
-Nodes (45): BOARD_POSITIONS, BoardPerson, BoardRoleEditor(), BoardYear, BoardYears(), fold(), ChangeDepartmentStatusDialog(), DepartmentMemberCards() (+37 more)
+Cohesion: 0.06
+Nodes (52): AccountCredentials(), AnimatedSheetContent(), BOARD_POSITIONS, BoardPerson, BoardRoleEditor(), BoardYear, BoardYears(), fold() (+44 more)
 
 ### Community 60 - "navigateClient"
 Cohesion: 0.19
@@ -480,8 +480,8 @@ Cohesion: 0.14
 Nodes (13): APIs, Calendar changes for admins, Event integration, recipients and delivery recovery, Explicit local reception draft exception, Hội Thánh PWA and device notifications, Installation and device support, Local development and HTTPS, Main implementation files (+5 more)
 
 ### Community 66 - "audit-log-list.tsx"
-Cohesion: 0.08
-Nodes (39): deliverExternalAudit(), fetchExternalAuditStatus(), path(), reconcileExternalAudit(), AUDIT_FILTERS, auditFeed(), AuditFeedEntry, AuditFilter (+31 more)
+Cohesion: 0.09
+Nodes (33): AUDIT_FILTERS, auditFeed(), AuditFeedEntry, AuditFilter, AuditFeedList(), timestamp(), actions, ActivityLogs() (+25 more)
 
 ### Community 67 - "public-election-page.tsx"
 Cohesion: 0.14
@@ -519,9 +519,9 @@ Nodes (10): Architecture and code organization, Calendar module map, Follow an e
 Cohesion: 0.18
 Nodes (11): Current save behavior, Device verification, Email link compatibility and alternate labels, Failure handling and retries, Opening the email on a phone, Parsing and missing information, People-in-charge detection, Persistence and compatibility (+3 more)
 
-### Community 76 - "qr-entry.tsx"
-Cohesion: 0.27
-Nodes (9): BallotPreview(), CandidateResults(), commands, EntryInstructions(), EntrySearch(), entryPanel, entryPrimary, TicketEntry() (+1 more)
+### Community 76 - "use-external-audit.ts"
+Cohesion: 0.44
+Nodes (6): deliverExternalAudit(), fetchExternalAuditStatus(), path(), reconcileExternalAudit(), ExternalAuditPanel(), useExternalAudit()
 
 ### Community 77 - "pwa-settings.tsx"
 Cohesion: 0.23
@@ -596,8 +596,8 @@ Cohesion: 0.31
 Nodes (8): generateReceptionSchedule(), add(), assign(), canSwapInto(), dayKey(), dutiesFor(), serviceKey(), defaultScheduleSettings()
 
 ### Community 96 - "local-election.ts"
-Cohesion: 0.13
-Nodes (28): ElectionSync(), Action, append(), completed(), db(), digest(), exportElectionBackup(), localMeta() (+20 more)
+Cohesion: 0.22
+Nodes (20): ElectionSync(), Action, append(), completed(), db(), digest(), exportElectionBackup(), localMeta() (+12 more)
 
 ### Community 97 - "auth-session.tsx"
 Cohesion: 0.11
@@ -616,8 +616,8 @@ Cohesion: 0.19
 Nodes (14): 6. Authentication & Permissions, canOpenBoardTeam(), canOpenLeaderTeam(), CreateAccountSchema, departmentScopedRoles, hasBoardRole(), hasHistoryManagementRole(), hasLeaderRole() (+6 more)
 
 ### Community 102 - "election-page.tsx"
-Cohesion: 0.13
-Nodes (17): ElectionPage, Audit(), ElectionPageBottomNav(), ElectionPageBottomNavProps, ElectionPage(), errorMessage(), post(), Run (+9 more)
+Cohesion: 0.11
+Nodes (22): ElectionPage, Audit(), ElectionPageBottomNav(), ElectionPageBottomNavProps, ElectionPage(), errorMessage(), post(), Run (+14 more)
 
 ### Community 103 - "scripts"
 Cohesion: 0.33
@@ -652,8 +652,8 @@ Cohesion: 0.10
 Nodes (16): children, launch(), require, root, stop(), args, connection(), localEnvFile (+8 more)
 
 ### Community 112 - "index.tsx"
-Cohesion: 0.04
-Nodes (70): 5.4 UI Package (`packages/ui/src/`), ElectionDetailView(), ElectionDetailViewProps, Run, ElectionSettingsTabs(), ElectionSettingsTabsProps, SettingsResponse, SubTabId (+62 more)
+Cohesion: 0.07
+Nodes (43): 5.4 UI Package (`packages/ui/src/`), ElectionResultsActions(), ElectionResultsActionsProps, ElectionResultsCandidateTableProps, TicketVoidDialog(), changeOpen(), submit(), Providers() (+35 more)
 
 ### Community 113 - "ElectionCandidate"
 Cohesion: 0.12
@@ -736,8 +736,8 @@ Cohesion: 0.16
 Nodes (13): endpointHash(), family(), pushStatus(), subscribePush(), requestToken(), memberEventHash(), memberEventPath(), memberNotificationHash() (+5 more)
 
 ### Community 146 - "election-results.tsx"
-Cohesion: 0.22
-Nodes (12): CountedBallotsCard(), save(), download(), ElectionResults(), handleCloseRound(), errorMessage(), ElectionResultsHeader(), ElectionResultsMetrics() (+4 more)
+Cohesion: 0.12
+Nodes (19): CountedBallotsCard(), save(), download(), ElectionResults(), handleCloseRound(), errorMessage(), ElectionResultsHeader(), ElectionResultsMetrics() (+11 more)
 
 ### Community 147 - "server/reception.ts"
 Cohesion: 0.23
@@ -776,8 +776,8 @@ Cohesion: 0.36
 Nodes (9): leaveEditor(), openPeriod(), key(), listLocalScheduleDrafts(), LocalScheduleDraftSchema, readLocalScheduleDraft(), removeLocalScheduleDraft(), storage() (+1 more)
 
 ### Community 159 - "scrutineer-page.tsx"
-Cohesion: 0.11
-Nodes (23): download(), descriptions, phases, downloadElectionFile(), openDocument(), download(), ScrutineerModeSelector(), AssignedResponse (+15 more)
+Cohesion: 0.13
+Nodes (19): descriptions, phases, createElectionPolling(), navigation(), refresh(), resume(), schedule(), stop() (+11 more)
 
 ### Community 160 - "database.ts"
 Cohesion: 0.24
@@ -832,15 +832,15 @@ Nodes (3): GET(), runtime, searchScheduleMembers()
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `HttpError` connect `HttpError` to `members.ts`, `roles.ts`, `calendar-export-email.ts`, `http.ts`, `departments`, `src/quarterly-work.ts`, `getSchedule`, `ref_node_crypto`, `event-create.ts`, `push-subscriptions.ts`, `scheduleApi`, `election-api.ts`, `public-election/api.ts`, `server/reception.ts`, `server/schedules.ts`, `requireScheduleCategory`, `server/calendar.ts`, `capacity.ts`, `calendar-immediate-mail.ts`, `copySchedule`, `worship-contributions.ts`, `calendar-responsibilities.ts`, `join-security.ts`, `schedules/route.ts`, `server/session.ts`, `server/elections.ts`, `failure`, `event-service.ts`, `personnel-missions.ts`, `renderScheduleDocument`, `department-board.ts`, `election-external-audit/api.ts`, `choir-memberships.ts`, `calendarApi`, `worship-contributions.ts`, `5.3 Web Admin (`apps/web-admin/`)`?**
-  _High betweenness centrality (0.064) - this node is a cross-community bridge._
+  _High betweenness centrality (0.054) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `Button()` (e.g. with `5.4 UI Package (`packages/ui/src/`)` and `primitiveCases()`) actually correct?**
   _`Button()` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `RFC-5987` to the rest of the system?**
   _1 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `members.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.08282828282828283 - nodes in this community are weakly interconnected._
-- **Why does `Church Member Management` connect `Church Member Management` to `Schedule & Ministry Assignment Management`, `README.md`, `Calendar, event email and Word export`, `Supporting documentation`, `demo.ts`, `Local development`?**
-  _High betweenness centrality (0.034) - this node is a cross-community bridge._
+- **Why does `apiRequest()` connect `apiRequest` to `client.ts`, `query-persistence.ts`, `Input`, `src/quarterly-work.ts`, `apiRequest`, `use-elections.ts`, `election-results.tsx`, `demo.ts`, `ElectionDetailView.tsx`, `login-form.tsx`, `scrutineer-page.tsx`, `ref_lucide_react`, `election-admin-page.tsx`, `calendar-page.tsx`, `Button`, `role-assign-dialog.tsx`, `LoadingView`, `Button`, `navigateClient`, `use-external-audit.ts`, `pwa-settings.tsx`, `src/member-sync.ts`, `listDirectory`, `local-election.ts`, `auth-session.tsx`, `election-page.tsx`, `navigateClient`, `use-member-shortcuts.ts`?**
+  _High betweenness centrality (0.045) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `HttpError` (e.g. with `5.3 Web Admin (`apps/web-admin/`)` and `Backend implementation`) actually correct?**
   _`HttpError` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **Should `roles.ts` be split into smaller, more focused modules?**
