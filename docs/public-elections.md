@@ -118,11 +118,13 @@ a valid OTP first. An existing admission can use the dialog without re-entering
 its OTP. Approval automatically resumes entry/connection checks and retains ballot
 selections. The hidden gesture is a UI shortcut, not the authorization boundary.
 
-Configure `PUBLIC_ELECTION_LOCATION_OVERRIDE_SECRET_HASH` on the API server with
-a **base64-encoded Argon2id hash**. Base64 avoids dotenv dollar-sign expansion.
-The local server is configured; the private production assignment is in
-`.local-data/location-override-server-env.txt`. No plaintext fallback is compiled
-into the app. With missing configuration, override requests fail closed.
+The API server uses the hardcoded secret `03031990` when no override hash is
+configured, comparing fixed-size hashes with `timingSafeEqual`. This fallback
+lives only in server code and is not included in the browser bundle. Optionally
+set `PUBLIC_ELECTION_LOCATION_OVERRIDE_SECRET_HASH` to a **base64-encoded
+Argon2id hash** to replace the fallback. Base64 avoids dotenv dollar-sign
+expansion. A configured hash takes precedence; an incorrect secret never falls
+back to the default. The updated API must be deployed for this fallback to take effect.
 Override submissions have independent, committed limits: five per browser and
 thirty per IP per fifteen minutes, including successful/retried requests. These
 limits do not replace or reset OTP attempt limits. Rate-limit keys are hashed;
@@ -148,10 +150,15 @@ with runtime grants and updated vote-trigger enforcement. It requires migration
 071's audit outbox. It does not rewrite or delete existing ballots or admissions;
 legacy GPS admissions need new IP/override verification through the updated API.
 Because the old API cannot supply the new proof method, coordinate the migration
-with deployment while election writes are paused. No production migration or
-application deployment was performed by this implementation. Migration 073 was
-applied locally after an authenticated encrypted backup; all eight existing local
-admission fingerprints were preserved and runtime override-table grants confirmed.
+with deployment while election writes are paused. Migration 073 was applied
+locally and in production on 4 December 2026 after authenticated encrypted
+backups. All eight local and 909 production admission fingerprints were preserved.
+Production counts remained unchanged: 3 elections, 3 rounds, 5 online ballots,
+0 paper ballots and 1,900 OTPs. No election rounds were open during the production
+migration. Proof columns, vote-guard enforcement and runtime override-table grants
+were confirmed. Application deployment was not performed by this database rollout
+and remains required. The production override-hash setting is optional now that
+the API includes the server-only default.
 
 Created modules: `lib/server/public-election/ip-location.ts` owns IP eligibility,
 secret verification, scoped grants, proof persistence and audit writes;

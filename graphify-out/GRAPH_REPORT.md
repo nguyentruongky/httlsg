@@ -1,7 +1,7 @@
 # Graph Report - church-management  (2026-12-04)
 
 ## Corpus Check
-- 759 files · ~324,168 words
+- 759 files · ~324,242 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 7 file(s) not represented in the graph (top: .webmanifest 3, (none) 2, .example 1)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `e754520c`
+- Built from commit: `a8d9f88e`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -203,14 +203,14 @@
 10. `Input()` - 84 edges
 
 ## Surprising Connections (you probably didn't know these)
+- `Location and integrity` --references--> `publicRequestLocation()`  [INFERRED]
+  docs/public-elections.md → apps/web-admin/lib/server/public-election/request-location.ts
 - `4. Database (PostgreSQL, schema `church`)` --references--> `AccessRole`  [INFERRED]
   AGENTS.md → packages/core/src/auth-contract.ts
 - `Durable jobs and after-commit work` --references--> `withActor()`  [INFERRED]
   docs/backend-development.md → apps/web-admin/lib/server/session.ts
 - `Lists and SQL` --references--> `getSchedule()`  [INFERRED]
   docs/performance.md → apps/web-admin/lib/server/schedules.ts
-- `Location and integrity` --references--> `publicRequestLocation()`  [INFERRED]
-  docs/public-elections.md → apps/web-admin/lib/server/public-election/request-location.ts
 - `Registration troubleshooting` --references--> `subscribe()`  [INFERRED]
   docs/pwa.md → apps/mobile-client/src/client-router.ts
 
@@ -876,7 +876,7 @@ Nodes (4): Authentication endpoints, Main pages, Member and management endpoints
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `HttpError` connect `HttpError` to `http.ts`, `schedule-export.ts`, `schedule-categories/route.ts`, `public-election/api.ts`, `calendar-page.tsx`, `src/quarterly-work.ts`, `grantScheduleLeader`, `scheduleApi`, `server/schedules.ts`, `actions.ts`, `my-assignments/[id]/route.ts`, `copySchedule`, `election-geocoding/route.ts`, `exportCalendarPreview`, `my-notifications/schedules/[id]/route.ts`, `server/session.ts`, `server/elections.ts`, `people-in-charge/route.ts`, `db.ts`, `calendar-api.ts`, `capacity.ts`, `election-external-audit/api.ts`, `ref_zod`, `server/reception.ts`, `department-board.ts`, `members.ts`?**
-  _High betweenness centrality (0.051) - this node is a cross-community bridge._
+  _High betweenness centrality (0.044) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `Button()` (e.g. with `5.4 UI Package (`packages/ui/src/`)` and `primitiveCases()`) actually correct?**
   _`Button()` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `RFC-5987` to the rest of the system?**
@@ -884,7 +884,7 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `Card` be split into smaller, more focused modules?**
   _Cohesion score 0.0966183574879227 - nodes in this community are weakly interconnected._
 - **Why does `apiRequest()` connect `apiRequest` to `Card`, `use-member-shortcuts.ts`, `src/reception.ts`, `client.ts`, `route-modules.tsx`, `Input`, `calendar-toolbar.tsx`, `Church Management Platform — Agent Documentation`, `member-table.tsx`, `Button`, `schemas.ts`, `scrutineer-page.tsx`, `use-member-directory.ts`, `role-assign-dialog.tsx`, `calendar-page.tsx`, `authenticatedFetch`, `department-members.tsx`, `src/index.ts`, `qr-entry.tsx`, `election-page.tsx`, `useAuth`, `src/member-sync.ts`, `election-external-audit/api.ts`, `query-persistence.ts`, `local-election.ts`, `auth-session.tsx`, `directory.ts`, `login-form.tsx`, `index.tsx`, `ReviewQueue`?**
-  _High betweenness centrality (0.043) - this node is a cross-community bridge._
+  _High betweenness centrality (0.039) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `HttpError` (e.g. with `5.3 Web Admin (`apps/web-admin/`)` and `Backend implementation`) actually correct?**
   _`HttpError` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **Should `http.ts` be split into smaller, more focused modules?**
