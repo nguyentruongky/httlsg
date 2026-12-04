@@ -103,7 +103,19 @@ export async function attemptPublicElectionJoin(
   await db.query("SAVEPOINT public_election_join");
   let result: Awaited<ReturnType<typeof joinPublicElection>>;
   try {
-    result = await joinPublicElection(db, browser, input);
+    result = await joinPublicElection(
+      db,
+      browser,
+      input,
+      location ?? {
+        clientIp,
+        city: null,
+        region: null,
+        country: null,
+        latitude: null,
+        longitude: null,
+      },
+    );
   } catch (error) {
     await db.query("ROLLBACK TO SAVEPOINT public_election_join");
     await db.query("RELEASE SAVEPOINT public_election_join");

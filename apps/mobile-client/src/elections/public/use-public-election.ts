@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   MAX_ELECTION_SELECTIONS,
   PUBLIC_ELECTION_POLL_MS,
-  electionDistanceMeters,
   formatElectionOtpInput,
   type PublicElectionJoin,
   type PublicElectionSession,
@@ -14,7 +13,6 @@ import {
   PublicElectionError,
   publicErrorMessage,
 } from "./api";
-import { currentElectionLocation, isElectionLocationDenied } from "./location";
 import { verifyPublicElectionLocation } from "./location-verification";
 import { submitPublicElectionVote } from "./vote-submission";
 import { readPublicDraft, storePublicDraft } from "./draft";
@@ -56,7 +54,8 @@ export function usePublicElection() {
   const [tab, setTab] = useState<"candidates" | "selected">("candidates");
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
-  const [locationDenied, setLocationDenied] = useState(false);
+  const lastEntry = useRef<PublicElectionJoin | null>(null);
+  const lastJoinError = useRef("");
   const [networkError, setNetworkError] = useState("");
   const [busy, setBusy] = useState(false);
   const [connectionApproved, setConnectionApproved] = useState(false);
@@ -92,7 +91,7 @@ export function usePublicElection() {
     submissionController.current?.abort();
     setConnectionApproved(false);
     setError("");
-    setLocationDenied(false);
+    lastEntry.current = null;
     setNetworkError("");
     setIneligibleError(null);
     setLastFailedPin(null);
@@ -177,22 +176,13 @@ export function usePublicElection() {
       submissionController.current = controller;
       setBusy(true);
       setError("");
-      setLocationDenied(false);
+      lastEntry.current = { pin: credentials.pin };
+      lastJoinError.current = "";
       setIneligibleError(null);
       try {
-        const position = await currentElectionLocation();
-        if (controller.signal.aborted) return false;
         const value = await publicElectionRequest<PublicElectionSession>(
           "join",
-          {
-            ...credentials,
-            location: {
-              latitude: position.coords.latitude,
-              longitude: position.coords.longitude,
-              accuracy: position.coords.accuracy,
-              measuredAt: position.timestamp,
-            },
-          },
+          credentials,
           controller.signal,
         );
         if (!mounted.current || controller.signal.aborted) return false;
@@ -214,7 +204,7 @@ export function usePublicElection() {
         if (mounted.current && !controller.signal.aborted) {
           const message = publicErrorMessage(error);
           setError(message);
-          setLocationDenied(isElectionLocationDenied(error));
+          lastJoinError.current = message;
           const errorCode =
             error instanceof PublicElectionError ? error.code : null;
           const errorData =
@@ -272,6 +262,47 @@ export function usePublicElection() {
       applyLockedUntil,
     ],
   );
+  const overrideLocation = async (secret: string): Promise<void> => {
+    if (busyRef.current)
+      throw new Error("Vui lòng đợi thao tác hiện tại hoàn tất.");
+    const current = snapshot.current;
+    if (!current) {
+      if (!lastEntry.current)
+        throw new Error("Vui lòng nhập mã OTP trước khi xác nhận.");
+      const accepted = await join({
+        pin: lastEntry.current.pin,
+        locationOverrideSecret: secret,
+      });
+      if (!accepted)
+        throw new Error(
+          lastJoinError.current || "Không thể xác nhận quyền truy cập.",
+        );
+      return;
+    }
+    busyRef.current = true;
+    const controller = new AbortController();
+    submissionController.current = controller;
+    setBusy(true);
+    try {
+      const verified = await verifyPublicElectionLocation(
+        current,
+        controller.signal,
+        secret,
+      );
+      if (
+        !mounted.current ||
+        controller.signal.aborted ||
+        currentId.current !== current.id
+      )
+        throw new DOMException("Phiên xác nhận đã thay đổi.", "AbortError");
+      accept(verified.session);
+      setError("");
+      setConnectionApproved(false);
+    } finally {
+      busyRef.current = false;
+      if (mounted.current) setBusy(false);
+    }
+  };
   const verify = async () => {
     if (busyRef.current) return;
     busyRef.current = true;
@@ -291,13 +322,7 @@ export function usePublicElection() {
         currentId.current !== fresh.id
       )
         return;
-      setAttempt({
-        distance: electionDistanceMeters(
-          verified.session.point,
-          verified.position.coords,
-        ),
-        accuracy: verified.position.coords.accuracy,
-      });
+      setAttempt(null);
       if (currentId.current === fresh.id) accept(verified.session);
     } catch (error) {
       if (mounted.current && !controller.signal.aborted)
@@ -391,7 +416,7 @@ export function usePublicElection() {
     query,
     setQuery,
     error,
-    locationDenied,
+    overrideLocation,
     setError,
     networkError,
     busy,

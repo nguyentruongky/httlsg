@@ -99,6 +99,9 @@ export async function publicAdmission(
 export function locationIsVerified(session: any, admission: any) {
   return (
     admission.verified_version === session.version &&
+    (admission.location_method === "ip" ||
+      (admission.location_method === "override" &&
+        new Date(admission.location_override_until).getTime() > Date.now())) &&
     admission.verified_at &&
     new Date(admission.verified_at).getTime() + PUBLIC_LOCATION_MAX_AGE_MS >
       Date.now()
@@ -177,12 +180,18 @@ export async function publicSessionSnapshot(
     maximumAccuracyMeters: session.maximum_accuracy_meters,
     location: {
       verified,
+      method: admission.location_method ?? null,
       distanceMeters: admission.distance_meters,
       accuracyMeters: admission.accuracy_meters,
       verifiedUntil: admission.verified_at
         ? new Date(
-            new Date(admission.verified_at).getTime() +
-              PUBLIC_LOCATION_MAX_AGE_MS,
+            Math.min(
+              new Date(admission.verified_at).getTime() +
+                PUBLIC_LOCATION_MAX_AGE_MS,
+              admission.location_method === "override"
+                ? new Date(admission.location_override_until).getTime()
+                : Infinity,
+            ),
           ).toISOString()
         : null,
     },

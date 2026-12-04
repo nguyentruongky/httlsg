@@ -5,7 +5,6 @@ import {
   publicElectionRequest,
 } from "./api";
 import { publicVoteRequestId } from "./draft";
-import { currentElectionLocation, positionInput } from "./location";
 import { publicChallengeIsFresh } from "./location-verification";
 
 /** Reuse one request ID, recover uncertain receipts, and never queue offline votes. */
@@ -24,7 +23,6 @@ export async function submitPublicElectionVote(
         signal,
       );
     if (current.receipt) return current;
-    const position = await currentElectionLocation();
     if (signal.aborted) throw new DOMException("Đã hủy yêu cầu.", "AbortError");
     try {
       const response = await publicElectionRequest<PublicElectionSession>(
@@ -32,7 +30,7 @@ export async function submitPublicElectionVote(
         {
           requestId,
           candidateIds,
-          location: positionInput(position, current.challenge.nonce),
+          location: { nonce: current.challenge.nonce },
         },
         signal,
       );

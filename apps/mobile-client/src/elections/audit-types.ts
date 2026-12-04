@@ -18,7 +18,7 @@ export type SubmissionLog = {
   scrutineer_name: string | null;
 };
 export type ActivityLog = {
-  id: number;
+  id: number | string;
   created_at: string;
   full_name: string | null;
   action: string;
@@ -27,6 +27,7 @@ export type ActivityLog = {
 export type AuditData = {
   polling: boolean;
   otpAttempts?: OtpAttemptLog[];
+  locationOverrides?: ActivityLog[];
   items: ActivityLog[];
   connections: {
     summary: {

@@ -68,6 +68,15 @@ async function handlePublicElectionApi(request: Request, path: string[]) {
     issueCookie = device || id === "join";
     const input = request.method === "POST" ? await body(request, 16384) : {};
     const value = await withPublicElectionCapacity(async () => {
+      if (
+        request.method === "POST" &&
+        typeof input?.locationOverrideSecret === "string"
+      )
+        await limitPublicElectionRequest(
+          publicCredentialHash("voter", browser),
+          location.clientIp ?? "unknown",
+          "override",
+        );
       if (request.method === "POST")
         await limitPublicElectionRequest(
           publicCredentialHash("voter", browser),
@@ -107,6 +116,7 @@ async function handlePublicElectionApi(request: Request, path: string[]) {
           action,
           request.method,
           input,
+          location,
         );
       });
     }, request.signal);

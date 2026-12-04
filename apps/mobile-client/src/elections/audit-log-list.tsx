@@ -81,6 +81,7 @@ const actions: Record<string, string> = {
   counted_ballots_updated: "Cập nhật số phiếu đếm được",
   online_voting_toggled: "Thay đổi cho phép bỏ phiếu trực tuyến",
   public_session_configured: "Cập nhật địa điểm bầu cử",
+  location_override_approved: "Cho phép truy cập bằng mã xác nhận vị trí",
   scrutineer_team_created: "Thêm tổ kiểm phiếu",
   scrutineer_team_reordered: "Sắp xếp tổ kiểm phiếu",
   scrutineer_team_member_added: "Thêm kiểm phiếu viên",
@@ -125,6 +126,12 @@ export function ActivityLogs({ items }: { items: ActivityLog[] }) {
                 Lý do: {item.payload.reason}
               </p>
             )}
+            {item.action === "location_override_approved" &&
+              typeof item.payload.expiresAt === "string" && (
+                <p className={muted}>
+                  Có hiệu lực đến {time(item.payload.expiresAt)}
+                </p>
+              )}
           </div>
         </li>
       ))}

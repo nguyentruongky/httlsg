@@ -8,14 +8,15 @@ import type { DB } from "../db";
 import { HttpError } from "../http";
 import { publicCredentialHash, publicNonce } from "./credentials";
 import {
-  locationIsVerified,
   publicAdmission,
   publicPhase,
   publicSession,
   publicSessionSnapshot,
   requirePublicAvailable,
 } from "./session";
-import { recordPublicLocation, validatePublicPosition } from "./location";
+import { recordPublicLocation } from "./location";
+import { resolvePublicIpLocation, savePublicIpLocation } from "./ip-location";
+import type { PublicRequestLocation } from "./request-location";
 import {
   developmentElectionSession,
   isDevelopmentElectionPin,
@@ -25,6 +26,7 @@ export async function joinPublicElection(
   db: DB,
   browser: string,
   input: unknown,
+  location: PublicRequestLocation,
 ) {
   const data = JoinInput.parse(input);
   const developmentPin = isDevelopmentElectionPin(data.pin);
@@ -77,9 +79,31 @@ export async function joinPublicElection(
       "Mã OTP đã được sử dụng. Vui lòng xin mã mới.",
       "OTP_ALREADY_USED",
     );
-  // Location failures must never consume a code or change its admission.
-  validatePublicPosition(session, data.location);
   const entryHash = publicCredentialHash("pin", data.pin);
+  // Match location writes' admission-before-grant lock order across tabs.
+  const existingAdmission = (
+    await db.query<{ entry_credential_hash: string | null }>(
+      "SELECT entry_credential_hash FROM church.election_public_admissions WHERE session_id=$1 AND browser_hash=$2 FOR UPDATE",
+      [session.id, browserHash],
+    )
+  ).rows[0];
+  if (
+    existingAdmission &&
+    existingAdmission.entry_credential_hash !== entryHash
+  )
+    throw new HttpError(
+      409,
+      "Thiết bị này đã tham gia cuộc bầu cử. Vui lòng dùng mã OTP ban đầu để mở lại phiên.",
+      "DEVICE_ALREADY_JOINED",
+    );
+  // Location failures must never consume a code or change its admission.
+  const proof = await resolvePublicIpLocation(
+    db,
+    session,
+    browser,
+    location,
+    data.locationOverrideSecret,
+  );
   const admission = (
     await db.query(
       `INSERT INTO church.election_public_admissions(session_id,browser_hash,joined_version,location_nonce,nonce_expires_at,entry_credential_hash) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(session_id,browser_hash) DO UPDATE SET joined_version=EXCLUDED.joined_version,verified_version=CASE WHEN church.election_public_admissions.joined_version=EXCLUDED.joined_version THEN church.election_public_admissions.verified_version ELSE 0 END,verified_at=CASE WHEN church.election_public_admissions.joined_version=EXCLUDED.joined_version THEN church.election_public_admissions.verified_at ELSE NULL END,location_nonce=EXCLUDED.location_nonce,nonce_expires_at=EXCLUDED.nonce_expires_at WHERE church.election_public_admissions.entry_credential_hash=EXCLUDED.entry_credential_hash RETURNING *`,
@@ -103,7 +127,8 @@ export async function joinPublicElection(
     `UPDATE church.${otp ? "election_public_otps" : "election_public_sessions"} SET consumed_browser_hash=$2,consumed_at=COALESCE(consumed_at,now()) WHERE id=$1`,
     [otp?.id ?? session.id, browserHash],
   );
-  return publicSessionSnapshot(db, session, admission);
+  const verified = await savePublicIpLocation(db, session, admission.id, proof);
+  return publicSessionSnapshot(db, session, verified);
 }
 export async function publicElectionAction(
   db: DB,
@@ -112,6 +137,7 @@ export async function publicElectionAction(
   action: string,
   method: string,
   input: unknown,
+  location: PublicRequestLocation,
 ) {
   const session = await publicSession(db, id);
   let admission = await publicAdmission(
@@ -130,6 +156,8 @@ export async function publicElectionAction(
       session,
       admission,
       PublicLocationInput.parse(input),
+      browser,
+      location,
     );
     return publicSessionSnapshot(db, session, admission);
   }
@@ -165,12 +193,6 @@ export async function publicElectionAction(
         submittedAt: new Date(existing.submitted_at).toISOString(),
       });
     }
-    if (!locationIsVerified(session, admission))
-      throw new HttpError(
-        403,
-        "Vui lòng xác thực lại vị trí trước khi gửi phiếu.",
-        "LOCATION_REQUIRED",
-      );
     const allowed = (
       await db.query(
         "SELECT rc.candidate_id FROM church.election_round_candidates rc JOIN church.election_rounds r ON r.id=rc.round_id WHERE r.election_id=$1 AND rc.candidate_id=ANY($2::int[])",
@@ -188,6 +210,8 @@ export async function publicElectionAction(
       session,
       admission,
       data.location,
+      browser,
+      location,
     );
     const saved = await db.query<{ id: string; submitted_at: Date }>(
       "INSERT INTO church.election_public_votes(admission_id,request_id,candidate_ids) VALUES($1,$2,$3) RETURNING id,submitted_at",

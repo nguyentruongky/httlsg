@@ -8,9 +8,17 @@ import { PublicJoinCard } from "./join-card";
 import { ElectionEligibilityError } from "./eligibility-error";
 import { PublicSessionLobby } from "./session-lobby";
 import { PublicCandidateSelection } from "./candidate-selection";
+import { useLocationOverride } from "./use-location-override";
+import { LocationOverrideDialog } from "./location-override-dialog";
 export function PublicElectionPage() {
   const election = usePublicElection();
   const [failedSession, setFailedSession] = useState<string | null>(null);
+  const [checkRevision, setCheckRevision] = useState(0);
+  const override = useLocationOverride(async (secret) => {
+    await election.overrideLocation(secret);
+    setFailedSession(null);
+    setCheckRevision((value) => value + 1);
+  });
   const session = election.session;
   useEffect(() => {
     if (!session || session.status !== "open" || session.receipt) return;
@@ -59,7 +67,8 @@ export function PublicElectionPage() {
   }, [election.initialPin]);
   return (
     <main
-      className={`mobile-client min-h-dvh px-4 pb-8 pt-[max(1.5rem,env(safe-area-inset-top))] text-[#20211d] sm:px-6 ${blocked ? "bg-white" : "bg-[#f8f7f3]"}`}
+      onClick={override.onPageClick}
+      className={`mobile-client min-h-dvh touch-manipulation px-4 pb-8 pt-[max(1.5rem,env(safe-area-inset-top))] text-[#20211d] sm:px-6 ${blocked ? "bg-white" : "bg-[#f8f7f3]"}`}
     >
       <div className="mx-auto max-w-2xl space-y-5">
         {session && !needsCheck && !closed && !showEligibilityError && (
@@ -139,7 +148,6 @@ export function PublicElectionPage() {
             onJoin={election.join}
             initialPin={election.initialPin}
             error={election.error}
-            locationDenied={election.locationDenied}
             deviceLocked={election.deviceLocked}
             lockExpiresAt={election.lockExpiresAt}
           />
@@ -159,7 +167,7 @@ export function PublicElectionPage() {
             />
           ) : needsCheck ? (
             <PublicConnectionCheck
-              key={session.id}
+              key={`${session.id}:${checkRevision}`}
               session={session}
               onContinue={election.approveConnection}
               onRestart={restart}
@@ -185,7 +193,22 @@ export function PublicElectionPage() {
               onSubmit={() => void election.submit()}
             />
           ))}
+        {session && !needsCheck && election.error && (
+          <p
+            role="alert"
+            className="rounded-xl bg-destructive/10 p-4 text-sm text-destructive"
+          >
+            {election.error}
+          </p>
+        )}
       </div>
+      <LocationOverrideDialog
+        open={override.open}
+        pending={override.pending}
+        error={override.error}
+        onOpenChange={override.onOpenChange}
+        onConfirm={override.confirm}
+      />
     </main>
   );
 }

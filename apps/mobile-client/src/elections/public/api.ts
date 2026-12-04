@@ -135,11 +135,16 @@ async function retryPublicElectionRequest<T>(
   const deadline = Date.now() + 30000;
   // Location writes rotate a nonce. Their caller refreshes the challenge before
   // retrying; other writes here have durable, idempotent identities.
+  const hasOverride =
+    input !== null &&
+    typeof input === "object" &&
+    "locationOverrideSecret" in input;
   const retryableOperation =
-    input === undefined ||
-    path === "join" ||
-    path.endsWith("/votes") ||
-    path.endsWith("/connection");
+    !hasOverride &&
+    (input === undefined ||
+      path === "join" ||
+      path.endsWith("/votes") ||
+      path.endsWith("/connection"));
   for (let attempt = 0; ; attempt++) {
     try {
       return await performPublicElectionRequest<T>(

@@ -75,13 +75,9 @@ export async function publicElectionConnection(
           : (data.reason ??
             (check.ack_request_ids.length < 2 || data.acknowledged < 2
               ? "no_ack"
-              : !data.locationSupported
-                ? "location_unsupported"
-                : data.locationPermission === "denied"
-                  ? "location_denied"
-                  : !locationIsVerified(session, admission)
-                    ? "location_unverified"
-                    : null));
+              : !locationIsVerified(session, admission)
+                ? "location_unverified"
+                : null));
     check = (
       await db.query(
         `UPDATE church.election_connection_checks SET status=$2,reason=$3,finished_at=now(),latency_ms=$4,client_ack_count=$5,location_supported=$6,location_permission=$7,client_reason=$8,cookie_accepted=cookie_accepted AND $9 WHERE id=$1 RETURNING *`,

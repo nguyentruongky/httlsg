@@ -6,7 +6,6 @@ import {
   publicRetryDelay,
   waitForPublicRetry,
 } from "./api";
-import { currentElectionLocation, positionInput } from "./location";
 
 export function publicChallengeIsFresh(session: PublicElectionSession) {
   return Date.parse(session.challenge.expiresAt) > Date.now() + 5000;
@@ -16,6 +15,7 @@ export function publicChallengeIsFresh(session: PublicElectionSession) {
 export async function verifyPublicElectionLocation(
   session: PublicElectionSession,
   signal?: AbortSignal,
+  locationOverrideSecret?: string,
 ) {
   let current = session;
   const deadline = Date.now() + 30000;
@@ -27,16 +27,15 @@ export async function verifyPublicElectionLocation(
         undefined,
         signal,
       );
-    const position = await currentElectionLocation();
     if (signal?.aborted)
       throw new DOMException("Đã hủy yêu cầu.", "AbortError");
     try {
       const verified = await publicElectionRequest<PublicElectionSession>(
         `${current.id}/location`,
-        positionInput(position, current.challenge.nonce),
+        { nonce: current.challenge.nonce, locationOverrideSecret },
         signal,
       );
-      return { session: verified, position };
+      return { session: verified };
     } catch (error) {
       if (signal?.aborted || attempt >= 7) throw error;
       if (
@@ -45,6 +44,8 @@ export async function verifyPublicElectionLocation(
         challengeRefreshes++ < 1
       )
         continue;
+      // Secret submissions have a separate small quota; retry them explicitly.
+      if (locationOverrideSecret !== undefined) throw error;
       if (!isRetryablePublicError(error)) throw error;
       const delay = publicRetryDelay(error, attempt);
       if (Date.now() + delay >= deadline) throw error;

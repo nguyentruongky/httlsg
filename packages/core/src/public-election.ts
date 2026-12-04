@@ -43,13 +43,22 @@ export const PublicPositionInput = z.object({
   accuracy: z.number().finite().positive().max(100000),
   measuredAt: z.number().finite().positive(),
 });
-export const PublicLocationInput = PublicPositionInput.extend({
-  nonce: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
-});
+export const PublicLocationInput = z
+  .object({
+    nonce: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+    locationOverrideSecret: z
+      .string()
+      .regex(/^\d{8}$/)
+      .optional(),
+  })
+  .strict();
 export const PublicJoinInput = z
   .object({
     pin: ElectionOtpSchema,
-    location: PublicPositionInput,
+    locationOverrideSecret: z
+      .string()
+      .regex(/^\d{8}$/)
+      .optional(),
   })
   .strict();
 export const PublicVoteInput = z
@@ -61,7 +70,7 @@ export const PublicVoteInput = z
         MAX_ELECTION_SELECTIONS,
         `Chỉ được chọn tối đa ${MAX_ELECTION_SELECTIONS} ứng viên.`,
       ),
-    location: PublicLocationInput,
+    location: PublicLocationInput.omit({ locationOverrideSecret: true }),
   })
   .refine(
     (value) => new Set(value.candidateIds).size === value.candidateIds.length,
@@ -87,12 +96,16 @@ export type PublicElectionSession = {
     distanceMeters: number | null;
     accuracyMeters: number | null;
     verifiedUntil: string | null;
+    method?: "ip" | "override" | null;
   };
   challenge: { nonce: string; expiresAt: string };
   candidates: PublicElectionCandidate[];
   receipt: { id: string; submittedAt: string } | null;
 };
-export type PublicElectionJoin = { pin: string };
+export type PublicElectionJoin = {
+  pin: string;
+  locationOverrideSecret?: string;
+};
 export const PublicElectionConnectionAck = z.object({
   ack: z.literal("ACK"),
   requestId: z.uuid(),

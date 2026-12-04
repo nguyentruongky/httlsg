@@ -12,18 +12,19 @@ const hash = (value: string) =>
 export async function limitPublicElectionRequest(
   browserHash: string,
   ip: string,
-  action: "join" | "connection" | "write",
+  action: "join" | "connection" | "write" | "override",
 ) {
   const shard = parseInt(browserHash.slice(0, 8), 16) % 16;
   const limits = [
     {
       key: `public-election-v2:${action}:browser:${browserHash}`,
-      maximum: action === "join" ? 30 : 120,
-      seconds: 60,
+      maximum: action === "override" ? 5 : action === "join" ? 30 : 120,
+      seconds: action === "override" ? 900 : 60,
     },
     {
-      key: `public-election-v2:${action}:network:${ip}:${shard}`,
-      maximum: action === "connection" ? 2250 : 750,
+      key: `public-election-v2:${action}:network:${ip}:${action === "override" ? "all" : shard}`,
+      maximum:
+        action === "override" ? 30 : action === "connection" ? 2250 : 750,
       seconds: 900,
     },
   ];

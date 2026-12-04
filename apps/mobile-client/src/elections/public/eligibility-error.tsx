@@ -63,7 +63,7 @@ function SingleLineText({
   );
 }
 const descriptions: Record<Reason, string> = {
-  location_outside: "Vị trí hiện tại của bạn quá xa so với điểm bầu cử.",
+  location_outside: "Khu vực kết nối của bạn nằm ngoài địa điểm bầu cử.",
   location_inaccurate:
     "Vị trí chưa đủ chính xác để xác nhận bạn đang ở trong khu vực bầu cử. Hãy đến gần địa điểm và thử lại.",
   location_denied:
@@ -71,7 +71,7 @@ const descriptions: Record<Reason, string> = {
   location_unsupported:
     "Thiết bị hoặc trình duyệt chưa hỗ trợ định vị. Hãy bật định vị và mở trang bằng kết nối HTTPS.",
   location_failed:
-    "Không thể xác định vị trí hiện tại. Hãy bật định vị, kiểm tra tín hiệu và thử lại.",
+    "Chưa xác định được khu vực kết nối của bạn. Vui lòng thử kết nối lại.",
   location_unverified:
     "Chưa xác nhận được vị trí của bạn tại điểm bầu cử. Hãy cho phép truy cập vị trí rồi thử lại.",
   cookies_blocked:
@@ -197,7 +197,7 @@ export function ElectionEligibilityError({
                     <MapPin size={30} className="shrink-0 text-[#dc2626]" />
                     <div className="border-l border-rose-200 pl-4">
                       <dt className="text-sm text-[#686b7a] sm:text-base">
-                        Khoảng cách hiện tại
+                        Khoảng cách ước lượng từ IP
                       </dt>
                       <dd className="text-2xl font-bold text-[#dc2626]">
                         {Math.ceil(distanceMeters)} m

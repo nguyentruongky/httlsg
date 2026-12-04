@@ -375,11 +375,23 @@ export async function electionDispatch(
         );
       return {
         polling,
-        otpAttempts: (await db.query(
-          `SELECT id,created_at,outcome,reason,failure_count,host(client_ip) client_ip,
+        locationOverrides: (
+          await db.query(
+            `SELECT 'location-override:'||id::text id,created_at,NULL::text full_name,
+           'location_override_approved'::text action,
+           jsonb_build_object('expiresAt',payload->'expiresAt') payload
+           FROM church.election_external_audit WHERE election_id=$1 AND event_type='location.override_approved'
+           ORDER BY created_at DESC,id DESC LIMIT 1000`,
+            [id],
+          )
+        ).rows,
+        otpAttempts: (
+          await db.query(
+            `SELECT id,created_at,outcome,reason,failure_count,host(client_ip) client_ip,
            ip_location FROM church.election_public_join_attempts
            WHERE outcome <> 'accepted' ORDER BY created_at DESC,id DESC LIMIT 1000`,
-        )).rows,
+          )
+        ).rows,
         connections: await electionConnectionAudit(db, id),
         submissions: await electionSubmissionAudit(db, id),
         items: (

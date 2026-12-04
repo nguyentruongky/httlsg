@@ -48,12 +48,14 @@ export function auditFeed(
       timestamp: timestamp(item.created_at),
       item,
     })),
-    ...data.items.map((item): AuditFeedEntry => ({
-      kind: "activity",
-      key: `activity:${item.id}`,
-      timestamp: timestamp(item.created_at),
-      item,
-    })),
+    ...[...data.items, ...(data.locationOverrides ?? [])].map(
+      (item): AuditFeedEntry => ({
+        kind: "activity",
+        key: `activity:${item.id}`,
+        timestamp: timestamp(item.created_at),
+        item,
+      }),
+    ),
   ];
   return entries
     .filter(

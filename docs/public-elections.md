@@ -69,7 +69,7 @@ Serve the client and API over HTTPS; localhost supports development location acc
 
 ## Components and shared rules
 
-After OTP validation identifies an election and admission, the page automatically checks **that election's** connection and location before showing the lobby or candidates. Checks run silently behind the OTP entry form. Eligible users proceed directly to voting (or the waiting room while unopened), with no diagnostic success view or Continue button. Ineligible users see an illustrated error page with the specific requirement they failed, a Back action, and measured distance/allowed radius when available. No example distance is substituted for an unavailable GPS reading. Two HTTP request/ACK exchanges carry distinct request IDs and are checked against the expected election/session IDs. The browser cookie must match the OTP admission. Both production and development obtain a position and call the server location-verification endpoint; development uses the configured simulated coordinates. A successful server-recorded result automatically advances the user. The check never casts a ballot. Diagnostics for one election cannot authorize another election, even with many simultaneous elections.
+After OTP validation identifies an election and admission, the page automatically checks **that election's** connection and location before showing the lobby or candidates. Checks run silently behind the OTP entry form. Eligible users proceed directly to voting (or the waiting room while unopened), with no diagnostic success view or Continue button. Ineligible users see an illustrated error page with the specific requirement they failed, a Back action, and measured distance/allowed radius when available. No example distance is substituted for an unavailable GPS reading. Two HTTP request/ACK exchanges carry distinct request IDs and are checked against the expected election/session IDs. The browser cookie must match the OTP admission. Both production and development call the server IP-location verification endpoint; local development with no trusted IP coordinates requires the secret override. A successful server-recorded result automatically advances the user. The check never casts a ballot. Diagnostics for one election cannot authorize another election, even with many simultaneous elections.
 
 Each attempt is stored once in `election_connection_checks`, independently of user accounts and staff action logs. Its status, ACK count, cookie acceptance, duration, browser location capability/permission, and failure reason are recorded. Raw GPS coordinates, OTP codes, and diagnostic authorization tokens are not logged. The capability returned after OTP validation authorizes only that admission's diagnostics, including reporting blocked cookies; it grants no voting privileges. Final reports are idempotent. When the server cannot be reached, reports are kept in browser session storage (when available) and retried after connectivity returns, including across elections in that tab. A complete outage cannot be recorded remotely until connectivity returns; attempts already seen by the server but unfinished after 60 seconds appear as invalid/timeouts.
 
@@ -86,7 +86,7 @@ The two tabs share one selection state and preserve search text. Draft selection
 - `POST /api/public/elections/join`: validate an OTP and establish a browser admission.
 - `POST /api/public/elections/:sessionId/connection`: rate-limited, CSRF-checked, admission-authorized diagnostic probes and final reports. No global-election connection probe is exposed.
 - `GET /api/public/elections/:sessionId`: return session state, eligibility, own receipt, and candidates when eligible and open.
-- `POST /api/public/elections/:sessionId/location`: verify fresh GPS data against a server-issued challenge.
+- `POST /api/public/elections/:sessionId/location`: verify server-derived IP eligibility or an override against a server-issued challenge.
 - `POST /api/public/elections/:sessionId/votes`: validate and record a final ballot.
 - `GET/POST /api/elections/:id/public-session`: existing authenticated election API wrapper, restricted to election administrators, for configuration.
 - `GET/POST /api/elections/:id/public-otps`: admin-only list/generation; `GET ?download=1` returns the printable PDF cards.
@@ -97,32 +97,70 @@ Public ballots retain separate immutable storage, but the main election totals, 
 
 ## Location and integrity
 
-When location permission is denied, public entry shows **Cách bật quyền vị trí**
-with separate iPhone/Safari and Android/Chrome steps, official support links and
-guidance for opening the page outside messaging apps. **Đã bật vị trí, thử lại**
-retries with the entered OTP after the user changes permissions; focusing the
-input does not erase the code for this error. The same help appears on the
-connection eligibility screen for `location_denied`. The website does not change
-system permissions itself. Permission denial is recognized from the structured
-Geolocation error cause, without parsing a translated message. This failure occurs
-before the join request, so it does not consume an OTP or increment server-side
-wrong-code attempts. Existing GPS accuracy, location and admission checks still
-apply. `public/location-permission-help.tsx` owns the shared instructions and
-retry presentation; the join hook owns the permission-failure state.
+Voter admission, connection verification and ballot submission now use the
+server's IP geolocation. They never call browser GPS or request location
+permission. Venue administrators can still use **Dùng vị trí hiện tại** when
+configuring the venue. The API reads Vercel's trusted IP latitude/longitude
+headers through `publicRequestLocation`; it ignores coordinates supplied by a
+voter. Compare the IP point with the saved venue and radius using the shared
+Haversine function. Missing IP coordinates and out-of-radius points fail closed
+without consuming an OTP. IP location is approximate, especially on mobile
+networks; the result does not prove physical attendance.
 
-The instructions follow [Apple Location Services](https://support.apple.com/102647),
-[Safari website settings](https://support.apple.com/guide/iphone/browse-the-web-privately-iphb01fc3c85/27/ios)
-and [Chrome location settings](https://support.google.com/chrome/answer/142065?co=GENIE.Platform%3DAndroid).
+Ten clicks/taps on non-interactive content of `/bau-cu` within ten seconds open
+**Xác nhận truy cập bầu cử**. Inputs, links, buttons and dialogs do not count;
+scroll gestures do not generate clicks. The eight-digit secret is submitted to
+the server, never compared in frontend code or stored in browser storage. The
+configured initial value is `03031990`; its leading zero is preserved. This
+only overrides location, never OTP validity/consumption, device binding, election
+phase, candidate membership or duplicate-vote prevention. Before admission, enter
+a valid OTP first. An existing admission can use the dialog without re-entering
+its OTP. Approval automatically resumes entry/connection checks and retains ballot
+selections. The hidden gesture is a UI shortcut, not the authorization boundary.
 
-Location checks are required in every environment, including development. The server validates freshness, accuracy, distance, and geofence boundaries during admission checks and final ballot submission. There is no development bypass or temporary verification override.
+Configure `PUBLIC_ELECTION_LOCATION_OVERRIDE_SECRET_HASH` on the API server with
+a **base64-encoded Argon2id hash**. Base64 avoids dotenv dollar-sign expansion.
+The local server is configured; the private production assignment is in
+`.local-data/location-override-server-env.txt`. No plaintext fallback is compiled
+into the app. With missing configuration, override requests fail closed.
+Override submissions have independent, committed limits: five per browser and
+thirty per IP per fifteen minutes, including successful/retried requests. These
+limits do not replace or reset OTP attempt limits. Rate-limit keys are hashed;
+secret values are never logged. Normal request capacity, CSRF and origin checks
+remain active.
 
-In Vite development mode, requests for the current election location return the simulated position `10.732420152811994, 106.65306644904963`, with a fresh timestamp and simulated 1 m accuracy, without requesting browser GPS permission. This also applies to **Dùng vị trí hiện tại** in venue settings. These simulated coordinates must meet the same server geofence rules as any other position; they do not bypass validation. Production builds use the browser's actual Geolocation API.
+Server approval grants fifteen minutes for one browser, public session and saved
+configuration version. Renewing ordinary location verification does not extend
+this grant. Changing venue configuration invalidates it; expiration requires
+IP eligibility or a new secret approval. Each approved grant writes a sanitized
+`location.override_approved` event to the durable external audit outbox in the
+same transaction. These approvals also appear under **Log sự kiện → Hoạt động
+khác**, showing their expiry without the secret or browser identifiers. Admission records distinguish `ip` and `override` proofs, use
+nullable accuracy rather than invented GPS data, and cap displayed verification
+expiry at the grant's deadline. Submission rechecks the current request's IP or
+unexpired grant, nonce, browser and configuration; database triggers enforce proof
+freshness, method and override expiry as well as voting/candidate rules. Existing
+receipts remain recoverable and votes stay immutable.
 
-The server supplies an expiring nonce and validates it with fresh GPS coordinates, reported accuracy, and timestamp. It calculates Haversine distance using the configured database point, requires the accuracy uncertainty to fit inside the radius, and rejects unavailable, inaccurate, stale, or out-of-range positions. Final submission requests fresh GPS and repeats server validation. Client eligibility flags cannot grant access. Stored admission data contains derived distance, accuracy, and verification time, rather than raw voter coordinates.
+Apply migration **073** (`073_election_ip_location.sql`) and deploy API/client
+contracts together. It adds proof metadata and browser/session override grants,
+with runtime grants and updated vote-trigger enforcement. It requires migration
+071's audit outbox. It does not rewrite or delete existing ballots or admissions;
+legacy GPS admissions need new IP/override verification through the updated API.
+Because the old API cannot supply the new proof method, coordinate the migration
+with deployment while election writes are paused. No production migration or
+application deployment was performed by this implementation. Migration 073 was
+applied locally after an authenticated encrypted backup; all eight existing local
+admission fingerprints were preserved and runtime override-table grants confirmed.
 
-Requests use same-origin HttpOnly browser credentials, CSRF/origin checks on writes, PIN attempt limits, row locks, and idempotent submissions. Candidates are withheld until the session is open and location eligibility is verified. Responses expose only the current browser's receipt, without other voters' information.
+Created modules: `lib/server/public-election/ip-location.ts` owns IP eligibility,
+secret verification, scoped grants, proof persistence and audit writes;
+`public/use-location-override.ts` owns tap counting and dialog submission state;
+`public/location-override-dialog.tsx` presents the secret-entry form. Existing
+`public-election/location.ts` retains nonce validation and proof refresh.
 
-Anonymous browser protection is not proof of one person per vote: clearing browser data or using another browser/device can establish another admission. Browser GPS can also be spoofed. A verified identity registry or stronger presence verification would be required for those guarantees.
+Validation: workspace typechecking and source review only. No automated, manual,
+browser or device tests were run under the project instructions.
 
 ## Validation
 
@@ -395,7 +433,9 @@ closure between commit and acknowledgment. Database fault checks covered rollbac
 lock deadlines and quota-window expiry. Sanitized reports and replay harnesses are
 retained locally under `.local-data/election-capacity-2026-12-02/`.
 
-## Six-digit OTP admission hardening (3 December 2026)
+## Six-digit OTP admission hardening (3 December 2026; historical GPS design)
+
+The GPS flow in this historical section is superseded by migration 073 and the IP/override flow above.
 
 There is no timed admission window or additional migration for this hardening.
 Organizers manually enable/disable **Cho phép bầu cử trực tuyến** and use the

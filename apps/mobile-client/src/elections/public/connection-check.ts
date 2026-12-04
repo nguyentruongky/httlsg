@@ -1,6 +1,5 @@
 import {
   createRequestId,
-  electionDistanceMeters,
   PublicElectionConnectionAck,
   PublicConnectionInput,
   PublicConnectionResult,
@@ -9,7 +8,6 @@ import {
 import type { z } from "zod";
 import { publicElectionRequest, PublicElectionError } from "./api";
 import { verifyPublicElectionLocation } from "./location-verification";
-import { isElectionLocationDenied } from "./location";
 type Report = Extract<
   z.infer<typeof PublicConnectionInput>,
   { stage: "result" }
@@ -128,6 +126,7 @@ const errorReason = (error: unknown): Report["reason"] => {
   if (error instanceof PublicElectionError) {
     const reasons: Record<string, Report["reason"]> = {
       LOCATION_OUTSIDE: "location_outside",
+      LOCATION_IP_UNKNOWN: "location_failed",
       LOCATION_INACCURATE: "location_inaccurate",
       LOCATION_REQUIRED: "location_unverified",
       LOCATION_STALE: "location_failed",
@@ -144,11 +143,9 @@ const errorReason = (error: unknown): Report["reason"] => {
     ? "ack_mismatch"
     : error instanceof Error && error.name === "ZodError"
       ? "ack_mismatch"
-      : isElectionLocationDenied(error)
-        ? "location_denied"
-        : error instanceof Error && error.name === "AbortError"
-          ? "aborted"
-          : "location_failed";
+      : error instanceof Error && error.name === "AbortError"
+        ? "aborted"
+        : "location_failed";
 };
 export async function checkPublicElectionConnection(
   session: PublicElectionSession,
@@ -164,10 +161,7 @@ export async function checkPublicElectionConnection(
   let accuracyMeters: number | null = null;
   let radiusMeters = session.radiusMeters;
   let maximumAccuracyMeters = session.maximumAccuracyMeters;
-  const simulatedLocation = Boolean(import.meta.env?.DEV);
-  const locationSupported =
-    simulatedLocation ||
-    (window.isSecureContext && Boolean(navigator.geolocation));
+  const locationSupported = true;
   let locationPermission: Report["locationPermission"] = "unknown";
   let reason: Report["reason"] = null;
   let errorMessage = "";
@@ -208,42 +202,22 @@ export async function checkPublicElectionConnection(
     else if (lastAck!.votingStatus === "unavailable")
       reason = "session_unavailable";
     else if (lastAck!.locationRequired) {
-      if (!locationSupported) reason = "location_unsupported";
-      else {
-        try {
-          locationPermission = simulatedLocation
-            ? "granted"
-            : ((await navigator.permissions?.query({ name: "geolocation" }))
-                ?.state ?? "unknown");
-        } catch {}
-        if (locationPermission === "denied") reason = "location_denied";
-        else {
-          try {
-            const verified = await verifyPublicElectionLocation(
-              session,
-              signal,
-            );
-            const fresh = verified.session;
-            if (
-              fresh.electionId !== session.electionId ||
-              fresh.id !== session.id
-            )
-              throw new Error("ACK_MISMATCH");
-            const point = verified.position;
-            distanceMeters = electionDistanceMeters(fresh.point, point.coords);
-            accuracyMeters = point.coords.accuracy;
-            radiusMeters = fresh.radiusMeters;
-            maximumAccuracyMeters = fresh.maximumAccuracyMeters;
-            locationPermission = "granted";
-            verifiedSession = fresh;
-          } catch (error) {
-            reason = errorReason(error);
-            errorMessage =
-              error instanceof Error
-                ? error.message
-                : "Không thể xác thực vị trí.";
-          }
-        }
+      try {
+        const verified = await verifyPublicElectionLocation(session, signal);
+        const fresh = verified.session;
+        if (fresh.electionId !== session.electionId || fresh.id !== session.id)
+          throw new Error("ACK_MISMATCH");
+        distanceMeters = fresh.location.distanceMeters;
+        accuracyMeters = fresh.location.accuracyMeters;
+        radiusMeters = fresh.radiusMeters;
+        maximumAccuracyMeters = fresh.maximumAccuracyMeters;
+        verifiedSession = fresh;
+      } catch (error) {
+        reason = errorReason(error);
+        errorMessage =
+          error instanceof Error
+            ? error.message
+            : "Không thể xác thực khu vực kết nối.";
       }
     }
   } catch (error) {
