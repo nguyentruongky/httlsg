@@ -55,6 +55,7 @@ export const PublicLocationInput = z
 export const PublicJoinInput = z
   .object({
     pin: ElectionOtpSchema,
+    locationOverrideApproval: z.string().max(8192).optional(),
     locationOverrideSecret: z
       .string()
       .regex(/^\d{8}$/)
@@ -105,7 +106,15 @@ export type PublicElectionSession = {
 export type PublicElectionJoin = {
   pin: string;
   locationOverrideSecret?: string;
+  locationOverrideApproval?: string;
 };
+export const PublicEntryLocationSchema = z.object({
+  eligible: z.boolean(),
+  message: z.string(),
+  approval: z.string().optional(),
+  expiresAt: z.number().finite().optional(),
+});
+export type PublicEntryLocation = z.infer<typeof PublicEntryLocationSchema>;
 export const PublicElectionConnectionAck = z.object({
   ack: z.literal("ACK"),
   requestId: z.uuid(),

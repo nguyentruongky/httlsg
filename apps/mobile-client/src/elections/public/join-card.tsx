@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { Input } from "@org/ui";
+import { Button, Input } from "@org/ui";
 import { LocationPermissionHelp } from "./location-permission-help";
 import {
   ELECTION_OTP_LENGTH,
@@ -14,6 +14,10 @@ export function PublicJoinCard({
   initialPin = "",
   error = "",
   locationDenied = false,
+  locationEligible = false,
+  locationChecking = false,
+  locationMessage = "Đang kiểm tra khu vực kết nối…",
+  onRetryLocation,
   deviceLocked = false,
   lockExpiresAt = null,
 }: {
@@ -23,6 +27,10 @@ export function PublicJoinCard({
   initialPin?: string;
   error?: string;
   locationDenied?: boolean;
+  locationEligible?: boolean;
+  locationChecking?: boolean;
+  locationMessage?: string;
+  onRetryLocation?: () => void;
   deviceLocked?: boolean;
   lockExpiresAt?: number | null;
 }) {
@@ -47,15 +55,25 @@ export function PublicJoinCard({
       initialPin &&
       ELECTION_OTP_PATTERN.test(initialPin) &&
       !busy &&
+      locationEligible &&
+      !locationChecking &&
       !localDeviceLocked &&
       !joinAttemptedRef.current
     ) {
       joinAttemptedRef.current = true;
       void onJoin({ pin: initialPin });
     }
-  }, [initialPin, busy, onJoin, localDeviceLocked]);
+  }, [
+    initialPin,
+    busy,
+    onJoin,
+    localDeviceLocked,
+    locationEligible,
+    locationChecking,
+  ]);
   const changePin = (value: string) => {
-    if (busy || localDeviceLocked) return;
+    if (busy || localDeviceLocked || !locationEligible || locationChecking)
+      return;
     const code = formatElectionOtpInput(value);
     setPin(code);
     if (ELECTION_OTP_PATTERN.test(code)) {
@@ -70,7 +88,7 @@ export function PublicJoinCard({
   };
   return (
     <section
-      aria-busy={busy}
+      aria-busy={busy || locationChecking}
       className="mx-auto w-full max-w-md space-y-6 rounded-2xl border border-[#e6e4dd] bg-white pt-5 sm:pt-7 px-5 sm:px-7 pb-3 sm:pb-4"
     >
       <div>
@@ -78,6 +96,24 @@ export function PublicJoinCard({
         <p className="mt-2 text-sm leading-relaxed text-[#777368]">
           Nhập mã OTP gồm 8 chữ cái in hoa (A–Z) do Ban kiểm phiếu cung cấp.
         </p>
+      </div>
+      <div className="space-y-2 rounded-xl bg-muted p-3 text-sm text-muted-foreground">
+        <p id="public-entry-location" role="status">
+          {locationChecking
+            ? "Đang kiểm tra khu vực kết nối…"
+            : locationMessage}
+        </p>
+        {!locationEligible && !locationChecking && onRetryLocation && (
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11"
+            disabled={busy}
+            onClick={onRetryLocation}
+          >
+            Kiểm tra lại khu vực
+          </Button>
+        )}
       </div>
       {localDeviceLocked && (
         <div
@@ -100,7 +136,9 @@ export function PublicJoinCard({
           onFocus={() => {
             if (error && pin && !locationDenied) setPin("");
           }}
-          disabled={busy || localDeviceLocked}
+          disabled={
+            busy || localDeviceLocked || !locationEligible || locationChecking
+          }
           inputMode="text"
           autoCapitalize="characters"
           autoCorrect="off"
@@ -109,7 +147,7 @@ export function PublicJoinCard({
           pattern="[A-Z]{8}"
           maxLength={ELECTION_OTP_LENGTH}
           aria-label="Mã OTP 8 chữ cái"
-          aria-describedby="public-pin-help"
+          aria-describedby="public-pin-help public-entry-location"
           placeholder="ABCDEFGH"
           className="h-16 rounded-xl border-[#d7dfd4] bg-[#f8f7f3] text-center font-mono text-2xl tracking-[.12em] shadow-none mt-2 sm:text-3xl"
         />

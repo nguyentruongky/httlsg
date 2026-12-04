@@ -1,4 +1,5 @@
 import { usePublicJoinLock } from "./use-public-join-lock";
+import { useEntryLocation } from "./use-entry-location";
 import { createElectionPolling } from "../polling";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -48,14 +49,13 @@ const PERSISTENT_ERROR_CODES = new Set([
 export function usePublicElection() {
   const [sessionId, setSessionId] = useState(initialId);
   const [session, setSession] = useState<PublicElectionSession | null>(null);
+  const entryLocation = useEntryLocation(!sessionId);
   const [selected, setSelected] = useState<number[]>(() =>
     readPublicDraft(initialId()),
   );
   const [tab, setTab] = useState<"candidates" | "selected">("candidates");
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
-  const lastEntry = useRef<PublicElectionJoin | null>(null);
-  const lastJoinError = useRef("");
   const [networkError, setNetworkError] = useState("");
   const [busy, setBusy] = useState(false);
   const [connectionApproved, setConnectionApproved] = useState(false);
@@ -91,7 +91,7 @@ export function usePublicElection() {
     submissionController.current?.abort();
     setConnectionApproved(false);
     setError("");
-    lastEntry.current = null;
+    entryLocation.clear();
     setNetworkError("");
     setIneligibleError(null);
     setLastFailedPin(null);
@@ -102,7 +102,7 @@ export function usePublicElection() {
     setSelected([]);
     setAttempt(null);
     window.history.replaceState({}, "", "/bau-cu");
-  }, []);
+  }, [entryLocation.clear]);
   const accept = useCallback((value: PublicElectionSession) => {
     if (!mounted.current) return;
     if (!value.location.verified) setConnectionApproved(false);
@@ -167,6 +167,8 @@ export function usePublicElection() {
     async (credentials: PublicElectionJoin) => {
       if (
         busyRef.current ||
+        !entryLocation.eligible ||
+        entryLocation.checking ||
         !joinLock.ready ||
         (lockExpiresAt !== null && lockExpiresAt > Date.now())
       )
@@ -176,13 +178,15 @@ export function usePublicElection() {
       submissionController.current = controller;
       setBusy(true);
       setError("");
-      lastEntry.current = { pin: credentials.pin };
-      lastJoinError.current = "";
       setIneligibleError(null);
       try {
         const value = await publicElectionRequest<PublicElectionSession>(
           "join",
-          credentials,
+          {
+            ...credentials,
+            locationOverrideApproval:
+              credentials.locationOverrideApproval ?? entryLocation.approval,
+          },
           controller.signal,
         );
         if (!mounted.current || controller.signal.aborted) return false;
@@ -204,9 +208,17 @@ export function usePublicElection() {
         if (mounted.current && !controller.signal.aborted) {
           const message = publicErrorMessage(error);
           setError(message);
-          lastJoinError.current = message;
           const errorCode =
             error instanceof PublicElectionError ? error.code : null;
+          if (
+            errorCode &&
+            [
+              "LOCATION_OUTSIDE",
+              "LOCATION_IP_UNKNOWN",
+              "LOCATION_APPROVAL_EXPIRED",
+            ].includes(errorCode)
+          )
+            entryLocation.block(message);
           const errorData =
             error instanceof PublicElectionError ? error.data : null;
           // Track failure count for wrong code and ineligible attempts
@@ -260,6 +272,10 @@ export function usePublicElection() {
       joinLock.refresh,
       lockExpiresAt,
       applyLockedUntil,
+      entryLocation.eligible,
+      entryLocation.checking,
+      entryLocation.approval,
+      entryLocation.block,
     ],
   );
   const overrideLocation = async (secret: string): Promise<void> => {
@@ -267,16 +283,8 @@ export function usePublicElection() {
       throw new Error("Vui lòng đợi thao tác hiện tại hoàn tất.");
     const current = snapshot.current;
     if (!current) {
-      if (!lastEntry.current)
-        throw new Error("Vui lòng nhập mã OTP trước khi xác nhận.");
-      const accepted = await join({
-        pin: lastEntry.current.pin,
-        locationOverrideSecret: secret,
-      });
-      if (!accepted)
-        throw new Error(
-          lastJoinError.current || "Không thể xác nhận quyền truy cập.",
-        );
+      await entryLocation.approve(secret);
+      setError("");
       return;
     }
     busyRef.current = true;
@@ -416,6 +424,7 @@ export function usePublicElection() {
     query,
     setQuery,
     error,
+    entryLocation,
     overrideLocation,
     setError,
     networkError,

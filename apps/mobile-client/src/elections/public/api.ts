@@ -1,5 +1,6 @@
 import {
   PublicElectionDeviceSchema,
+  PublicEntryLocationSchema,
   type PublicElectionDevice,
 } from "@org/core";
 export class PublicElectionError extends Error {
@@ -176,7 +177,7 @@ export async function publicElectionRequest<T>(
   input?: unknown,
   signal?: AbortSignal,
 ): Promise<T> {
-  if (path !== "join" && path !== "device")
+  if (path !== "join" && path !== "device" && path !== "entry-location")
     return retryPublicElectionRequest<T>(path, input, signal);
   const join = async () => {
     if (path === "device") {
@@ -208,6 +209,26 @@ export async function publicElectionRequest<T>(
       join,
     );
   return join();
+}
+
+export async function readPublicEntryLocation(
+  locationOverrideSecret?: string,
+  signal?: AbortSignal,
+) {
+  const result = PublicEntryLocationSchema.safeParse(
+    await publicElectionRequest(
+      "entry-location",
+      { locationOverrideSecret },
+      signal,
+    ),
+  );
+  if (!result.success)
+    throw new PublicElectionError(
+      "Không thể kiểm tra khu vực kết nối. Vui lòng thử lại.",
+      503,
+      "INVALID_RESPONSE",
+    );
+  return result.data;
 }
 
 export const publicErrorMessage = (error: unknown) =>

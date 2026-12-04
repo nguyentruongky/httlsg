@@ -84,6 +84,7 @@ The two tabs share one selection state and preserve search text. Draft selection
 ## API and storage
 
 - `POST /api/public/elections/join`: validate an OTP and establish a browser admission.
+- `POST /api/public/elections/entry-location`: check IP eligibility before enabling OTP entry; optionally validate the location secret and issue a signed pre-entry approval.
 - `POST /api/public/elections/:sessionId/connection`: rate-limited, CSRF-checked, admission-authorized diagnostic probes and final reports. No global-election connection probe is exposed.
 - `GET /api/public/elections/:sessionId`: return session state, eligibility, own receipt, and candidates when eligible and open.
 - `POST /api/public/elections/:sessionId/location`: verify server-derived IP eligibility or an override against a server-issued challenge.
@@ -107,15 +108,31 @@ Haversine function. Missing IP coordinates and out-of-radius points fail closed
 without consuming an OTP. IP location is approximate, especially on mobile
 networks; the result does not prove physical attendance.
 
+The OTP field starts disabled. On page entry, a one-shot, validated request checks
+IP eligibility before enabling typing, autofill submission or a QR-prefilled OTP.
+While checking, outside the area, with unknown IP coordinates, or after a failed
+request, the field remains disabled and **Kiểm tra lại khu vực** retries the check.
+There is no inactive-page polling or automatic focus/reconnect refetch. Reads use
+TanStack Query with a page-scoped feature key and no retained cache. For multiple
+available elections, preflight requires the IP to match at least one venue; joining
+still validates the election identified by the actual OTP. A join denial blocks
+the field again without consuming that OTP.
+
 Ten clicks/taps on non-interactive content of `/bau-cu` within ten seconds open
 **Xác nhận truy cập bầu cử**. Inputs, links, buttons and dialogs do not count;
 scroll gestures do not generate clicks. The eight-digit secret is submitted to
 the server, never compared in frontend code or stored in browser storage. The
 configured initial value is `03031990`; its leading zero is preserved. This
 only overrides location, never OTP validity/consumption, device binding, election
-phase, candidate membership or duplicate-vote prevention. Before admission, enter
-a valid OTP first. An existing admission can use the dialog without re-entering
-its OTP. Approval automatically resumes entry/connection checks and retains ballot
+phase, candidate membership or duplicate-vote prevention. Before admission, the
+secret can unlock the disabled field without entering an OTP first. The server
+issues a short-lived signed pre-entry approval bound to the browser and snapshots
+of currently available session IDs/configuration versions. This token stays in
+memory only; it is cleared on exit/admission and expires after fifteen minutes.
+The OTP is still required, and joining validates the signature, browser, expiry,
+target session and configuration before creating that session's override grant.
+The grant cannot outlive the pre-entry approval. An existing admission can use the
+dialog without re-entering its OTP. Approval resumes entry/connection checks and retains ballot
 selections. The hidden gesture is a UI shortcut, not the authorization boundary.
 
 The API server uses the hardcoded secret `03031990` when no override hash is
@@ -165,6 +182,12 @@ secret verification, scoped grants, proof persistence and audit writes;
 `public/use-location-override.ts` owns tap counting and dialog submission state;
 `public/location-override-dialog.tsx` presents the secret-entry form. Existing
 `public-election/location.ts` retains nonce validation and proof refresh.
+`public-election/entry-location.ts` owns the pre-entry IP check;
+`public-election/location-override-approval.ts` owns server secret verification and
+signed pre-entry approvals (extracted from `ip-location.ts`);
+`public/use-entry-location.ts` owns preflight reads, transient approvals, expiry,
+cancellation and retry state. This entry-gating change requires no migration;
+deploy its API/client contracts together.
 
 Validation: workspace typechecking and source review only. No automated, manual,
 browser or device tests were run under the project instructions.

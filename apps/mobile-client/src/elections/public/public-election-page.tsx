@@ -148,6 +148,10 @@ export function PublicElectionPage() {
             onJoin={election.join}
             initialPin={election.initialPin}
             error={election.error}
+            locationEligible={election.entryLocation.eligible}
+            locationChecking={election.entryLocation.checking}
+            locationMessage={election.entryLocation.message}
+            onRetryLocation={() => void election.entryLocation.retry()}
             deviceLocked={election.deviceLocked}
             lockExpiresAt={election.lockExpiresAt}
           />

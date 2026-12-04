@@ -103,6 +103,7 @@ export async function joinPublicElection(
     browser,
     location,
     data.locationOverrideSecret,
+    data.locationOverrideApproval,
   );
   const admission = (
     await db.query(

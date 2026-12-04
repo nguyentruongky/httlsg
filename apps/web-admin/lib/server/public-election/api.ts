@@ -19,6 +19,7 @@ import {
 import { publicElectionConnection } from "./connection";
 import { limitPublicElectionRequest } from "./rate-limits";
 import { publicElectionBusy, withPublicElectionCapacity } from "./capacity";
+import { publicEntryLocation } from "./entry-location";
 
 export function publicElectionApi(request: Request, path: string[]) {
   return measureRequest(request, () => handlePublicElectionApi(request, path));
@@ -50,6 +51,9 @@ async function handlePublicElectionApi(request: Request, path: string[]) {
     const valid =
       device ||
       lockStatus ||
+      (request.method === "POST" &&
+        id === "entry-location" &&
+        path.length === 1) ||
       (request.method === "POST" && id === "join" && path.length === 1) ||
       (z.uuid().safeParse(id).success &&
         path.length <= 2 &&
@@ -65,7 +69,7 @@ async function handlePublicElectionApi(request: Request, path: string[]) {
       )
         throw new HttpError(403, "Nguồn yêu cầu không hợp lệ.");
     }
-    issueCookie = device || id === "join";
+    issueCookie = device || id === "join" || id === "entry-location";
     const input = request.method === "POST" ? await body(request, 16384) : {};
     const value = await withPublicElectionCapacity(async () => {
       if (
@@ -98,6 +102,8 @@ async function handlePublicElectionApi(request: Request, path: string[]) {
             lockStatus: await getDeviceLockStatus(db, deviceId),
           };
         if (lockStatus) return getDeviceLockStatus(db, deviceId);
+        if (id === "entry-location")
+          return publicEntryLocation(db, browser, location, input);
         if (action === "connection")
           return publicElectionConnection(db, browser, id, input);
         if (id === "join")

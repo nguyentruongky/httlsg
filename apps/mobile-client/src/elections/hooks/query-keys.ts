@@ -32,6 +32,8 @@ export const electionKeys = {
   activity: (electionId: number) =>
     [...electionKeys.detail(electionId), "activity"] as const,
   public: (sessionId: string) => ["public-election", sessionId] as const,
+  publicEntryLocation: (scope: string) =>
+    ["public-election", "entry-location", scope] as const,
   assigned: () => ["elections", "assigned"] as const,
 } as const;
 

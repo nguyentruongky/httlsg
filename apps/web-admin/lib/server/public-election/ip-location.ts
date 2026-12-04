@@ -1,8 +1,11 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash } from "node:crypto";
 import { electionDistanceMeters } from "@org/core";
 import type { DB } from "../db";
 import { HttpError } from "../http";
-import { verifyPassword } from "../password";
+import {
+  requireLocationOverrideSecret,
+  requireLocationOverrideApproval,
+} from "./location-override-approval";
 import { publicCredentialHash } from "./credentials";
 import type { PublicRequestLocation } from "./request-location";
 
@@ -26,32 +29,24 @@ export async function resolvePublicIpLocation(
   browser: string,
   location: PublicRequestLocation,
   secret?: string,
+  approval?: string,
 ): Promise<LocationProof> {
   const browserHash = publicCredentialHash("voter", browser);
-  if (secret !== undefined) {
-    const configured =
-      process.env.PUBLIC_ELECTION_LOCATION_OVERRIDE_SECRET_HASH;
-    const valid = configured
-      ? await verifyPassword(
-          Buffer.from(configured, "base64").toString("utf8"),
-          secret,
-        )
-      : timingSafeEqual(
-          createHash("sha256").update(secret).digest(),
-          createHash("sha256").update("03031990").digest(),
-        );
-    if (!valid)
-      throw new HttpError(
-        403,
-        "Mã xác nhận không đúng.",
-        "LOCATION_OVERRIDE_INVALID",
+  if (secret !== undefined || approval !== undefined) {
+    let approvalUntil: Date | null = null;
+    if (secret !== undefined) await requireLocationOverrideSecret(secret);
+    else if (approval !== undefined)
+      approvalUntil = requireLocationOverrideApproval(
+        approval,
+        browser,
+        session,
       );
     const grant = (
       await db.query<{ id: string; expires_at: Date }>(
         `INSERT INTO church.election_location_overrides(session_id,browser_hash,session_version,expires_at)
-       VALUES($1,$2,$3,now()+interval '15 minutes') ON CONFLICT(session_id,browser_hash)
+       VALUES($1,$2,$3,LEAST(now()+interval '15 minutes',$4::timestamptz)) ON CONFLICT(session_id,browser_hash)
        DO UPDATE SET id=gen_random_uuid(),session_version=EXCLUDED.session_version,expires_at=EXCLUDED.expires_at,created_at=now() RETURNING id,expires_at`,
-        [session.id, browserHash, session.version],
+        [session.id, browserHash, session.version, approvalUntil],
       )
     ).rows[0];
     await db.query(
