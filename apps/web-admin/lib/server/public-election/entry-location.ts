@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { electionDistanceMeters } from "@org/core";
+import { electionDistanceMeters, type PublicEntryLocation } from "@org/core";
 import type { DB } from "../db";
 import type { PublicRequestLocation } from "./request-location";
 import {
@@ -21,7 +21,7 @@ export async function publicEntryLocation(
   browser: string,
   location: PublicRequestLocation,
   input: unknown,
-) {
+): Promise<PublicEntryLocation> {
   const data = Input.parse(input);
   const sessions = (
     await db.query<{
@@ -42,6 +42,7 @@ export async function publicEntryLocation(
   if (!sessions.length)
     return {
       eligible: false,
+      reason: "session_unavailable",
       message: "Hiện chưa có cuộc bầu cử trực tuyến khả dụng.",
     };
   if (data.locationOverrideSecret !== undefined) {
@@ -55,6 +56,7 @@ export async function publicEntryLocation(
   if (location.latitude === null || location.longitude === null)
     return {
       eligible: false,
+      reason: "location_failed",
       message: "Chưa xác định được khu vực kết nối. Vui lòng kiểm tra lại.",
     };
   const point = { latitude: location.latitude, longitude: location.longitude };
@@ -63,6 +65,7 @@ export async function publicEntryLocation(
   );
   return {
     eligible,
+    reason: eligible ? undefined : "location_outside",
     message: eligible
       ? "Khu vực phù hợp. Bạn có thể nhập mã OTP."
       : "Bạn đang ở ngoài khu vực bầu cử. Chưa thể nhập mã OTP.",

@@ -9,7 +9,7 @@ was not registered, leaving `client_ip` absent and causing PostgreSQL `42703`
 `inet` column and index, including when version 066 is already recorded or the
 IP schema was previously applied by hand. It preserves existing join records.
 
-Voters enter at `/bau-cu`, without a staff account, using an eight-letter uppercase OTP (A–Z). QR scanning and QR invite links are currently disabled; the join API accepts only OTP credentials. Old QR links show a prompt to enter an OTP instead. `/bau-cu/:sessionId` restores an existing browser admission after refresh; knowing that URL alone does not grant access.
+Voters enter at `/bau-cu`, without a staff account, using an eight-letter uppercase OTP (A–Z). Scanning a printed QR opens `/bau-cu?code=...`; the app retains that OTP in memory and checks location first. Legacy signed-invite tokens do not replace OTP credentials. `/bau-cu/:sessionId` restores an existing browser admission after refresh; knowing that URL alone does not grant access.
 
 Each OTP is single-use: the first successful join atomically claims it for one browser. Another browser receives `OTP_ALREADY_USED`; retries from the original browser recover its existing admission. Saving new session credentials resets consumption. In `NODE_ENV=development`, `ABCDEFGH` resolves the enabled public session even if its stored PIN was generated before this default existed. If several sessions are enabled, set `PUBLIC_ELECTION_DEV_ID` to the intended election ID. An administrator must configure and enable a public session with its actual location first; missing configuration produces an explicit setup error. Election status, location verification, and single-use checks still apply. Production never accepts this development shortcut and always generates random PINs. Migration 056 retires previously shared credentials with existing admissions until an organizer generates fresh ones; it preserves existing admissions and ballots.
 
@@ -117,6 +117,20 @@ TanStack Query with a page-scoped feature key and no retained cache. For multipl
 available elections, preflight requires the IP to match at least one venue; joining
 still validates the election identified by the actual OTP. A join denial blocks
 the field again without consuming that OTP.
+
+For a scanned QR, ineligible/unknown location opens the existing full-screen
+eligibility issue view, without displaying the OTP form. The ten-tap gesture on
+that screen opens the secret dialog. Successful secret approval immediately
+resumes admission with the retained QR OTP; no retyping or second Continue action
+is required. A successful admission proceeds automatically to the candidate view
+or waiting room, with silent connection checks. Rejected location or secret
+approval leaves the OTP unconsumed. Consumption occurs atomically on the server
+with successful admission before the destination screen is returned, preserving
+single-use/browser binding even if the response is retried. QR submission lives
+in the orchestration hook rather than the conditionally mounted OTP form; a ref
+prevents the approval update and QR effect from submitting concurrently. Leaving
+the flow clears the pending QR code. Pre-entry issue views use only a title and
+typed reason; no fabricated coordinates, radius, distance or admission are needed.
 
 Ten clicks/taps on non-interactive content of `/bau-cu` within ten seconds open
 **Xác nhận truy cập bầu cử**. Inputs, links, buttons and dialogs do not count;

@@ -47,7 +47,9 @@ export function PublicElectionPage() {
     (!election.connectionApproved || !session.location.verified),
   );
   const failed = Boolean(session && failedSession === session.id);
-  const blocked = closed || (needsCheck && failed);
+  const entryIssue =
+    !session && election.initialPin ? election.entryLocation.issueReason : null;
+  const blocked = closed || (needsCheck && failed) || Boolean(entryIssue);
   const ineligible = Boolean(election.ineligibleError);
   const showEligibilityError =
     !election.deviceLocked &&
@@ -58,7 +60,15 @@ export function PublicElectionPage() {
     setFailedSession(null);
     election.leave();
   };
-  const showEntry = !election.loading && (!session || (needsCheck && !failed));
+  const qrResolving = Boolean(
+    !session &&
+    election.initialPin &&
+    !entryIssue &&
+    !election.error &&
+    !election.deviceLocked,
+  );
+  const showEntry =
+    !election.loading && !session && !entryIssue && !qrResolving;
   // Clear URL code param after initial processing to prevent re-processing on refresh
   useEffect(() => {
     if (election.initialPin && window.location.search) {
@@ -101,32 +111,35 @@ export function PublicElectionPage() {
         )}
         {showEligibilityError && (
           <ElectionEligibilityError
-            session={
-              session ?? {
-                id: "",
-                electionId: 0,
-                connection: { admissionId: "", token: "" },
-                title: "Bầu cử trực tuyến",
-                status: "closed" as const,
-                point: { latitude: 0, longitude: 0 },
-                radiusMeters: 0,
-                maximumAccuracyMeters: 0,
-                location: {
-                  verified: false,
-                  distanceMeters: null,
-                  accuracyMeters: null,
-                  verifiedUntil: null,
-                },
-                challenge: { nonce: "", expiresAt: "" },
-                candidates: [],
-                receipt: null,
-              }
+            session={session ?? { title: "Bầu cử trực tuyến" }}
+            reason={
+              election.ineligibleError?.code === "SESSION_CHANGED"
+                ? "session_changed"
+                : "session_unavailable"
             }
-            reason={election.ineligibleError!.code as any}
+            message={election.ineligibleError?.message}
             onBack={restart}
           />
         )}
+        {entryIssue && !showEligibilityError && (
+          <ElectionEligibilityError
+            session={{ title: "Bầu cử trực tuyến" }}
+            reason={entryIssue}
+            message={election.entryLocation.message}
+            onBack={restart}
+          />
+        )}
+        {qrResolving && election.joinLock.ready && !showEligibilityError && (
+          <LoadingView
+            message={
+              election.entryLocation.checking
+                ? "Đang kiểm tra khu vực kết nối…"
+                : "Đang mở bầu cử…"
+            }
+          />
+        )}
         {!session &&
+          !entryIssue &&
           !election.joinLock.ready &&
           (election.joinLock.error ? (
             <div role="alert" className="space-y-3 text-center">

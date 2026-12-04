@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { Button, Input } from "@org/ui";
 import { LocationPermissionHelp } from "./location-permission-help";
 import {
@@ -37,7 +37,6 @@ export function PublicJoinCard({
   const [pin, setPin] = useState(initialPin || "");
   const [, setNow] = useState(Date.now);
   const now = Date.now();
-  const joinAttemptedRef = useRef(false);
   const localDeviceLocked =
     deviceLocked && (lockExpiresAt === null || lockExpiresAt > now);
   const lockTimeRemaining = Math.max(
@@ -50,34 +49,12 @@ export function PublicJoinCard({
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, [deviceLocked, lockExpiresAt]);
-  useEffect(() => {
-    if (
-      initialPin &&
-      ELECTION_OTP_PATTERN.test(initialPin) &&
-      !busy &&
-      locationEligible &&
-      !locationChecking &&
-      !localDeviceLocked &&
-      !joinAttemptedRef.current
-    ) {
-      joinAttemptedRef.current = true;
-      void onJoin({ pin: initialPin });
-    }
-  }, [
-    initialPin,
-    busy,
-    onJoin,
-    localDeviceLocked,
-    locationEligible,
-    locationChecking,
-  ]);
   const changePin = (value: string) => {
     if (busy || localDeviceLocked || !locationEligible || locationChecking)
       return;
     const code = formatElectionOtpInput(value);
     setPin(code);
     if (ELECTION_OTP_PATTERN.test(code)) {
-      joinAttemptedRef.current = true;
       void onJoin({ pin: code });
     }
   };

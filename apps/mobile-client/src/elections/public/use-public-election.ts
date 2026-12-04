@@ -6,6 +6,7 @@ import {
   MAX_ELECTION_SELECTIONS,
   PUBLIC_ELECTION_POLL_MS,
   formatElectionOtpInput,
+  ELECTION_OTP_PATTERN,
   type PublicElectionJoin,
   type PublicElectionSession,
 } from "@org/core";
@@ -60,7 +61,9 @@ export function usePublicElection() {
   const [busy, setBusy] = useState(false);
   const [connectionApproved, setConnectionApproved] = useState(false);
   const [loading, setLoading] = useState(Boolean(initialId()));
-  const [initialPinValue] = useState(initialPin);
+  const [pendingEntryPin, setPendingEntryPin] = useState(initialPin);
+  const qrAttempted = useRef(false);
+  const joinFailure = useRef("");
   const [ineligibleError, setIneligibleError] = useState<{
     code: string;
     message: string;
@@ -92,6 +95,8 @@ export function usePublicElection() {
     setConnectionApproved(false);
     setError("");
     entryLocation.clear();
+    setPendingEntryPin("");
+    qrAttempted.current = false;
     setNetworkError("");
     setIneligibleError(null);
     setLastFailedPin(null);
@@ -167,12 +172,17 @@ export function usePublicElection() {
     async (credentials: PublicElectionJoin) => {
       if (
         busyRef.current ||
-        !entryLocation.eligible ||
-        entryLocation.checking ||
+        (!credentials.locationOverrideApproval &&
+          (!entryLocation.eligible || entryLocation.checking)) ||
         !joinLock.ready ||
         (lockExpiresAt !== null && lockExpiresAt > Date.now())
-      )
+      ) {
+        joinFailure.current = "Vui lòng đợi kiểm tra thiết bị hoặc thử lại.";
         return false;
+      }
+      qrAttempted.current = true;
+      setPendingEntryPin(credentials.pin);
+      joinFailure.current = "";
       busyRef.current = true;
       const controller = new AbortController();
       submissionController.current = controller;
@@ -198,6 +208,7 @@ export function usePublicElection() {
         setAttempt(null);
         setTab("candidates");
         setLastFailedPin(null);
+        setPendingEntryPin("");
         window.history.replaceState({}, "", `/bau-cu/${value.id}`);
         // Clear the code from URL after successful join
         if (window.location.search) {
@@ -208,6 +219,7 @@ export function usePublicElection() {
         if (mounted.current && !controller.signal.aborted) {
           const message = publicErrorMessage(error);
           setError(message);
+          joinFailure.current = message;
           const errorCode =
             error instanceof PublicElectionError ? error.code : null;
           if (
@@ -218,7 +230,12 @@ export function usePublicElection() {
               "LOCATION_APPROVAL_EXPIRED",
             ].includes(errorCode)
           )
-            entryLocation.block(message);
+            entryLocation.block(
+              message,
+              errorCode === "LOCATION_OUTSIDE"
+                ? "location_outside"
+                : "location_failed",
+            );
           const errorData =
             error instanceof PublicElectionError ? error.data : null;
           // Track failure count for wrong code and ineligible attempts
@@ -278,13 +295,56 @@ export function usePublicElection() {
       entryLocation.block,
     ],
   );
+  useEffect(() => {
+    if (
+      !pendingEntryPin ||
+      !ELECTION_OTP_PATTERN.test(pendingEntryPin) ||
+      sessionId ||
+      busy ||
+      !joinLock.ready ||
+      deviceLocked ||
+      !entryLocation.eligible ||
+      entryLocation.checking ||
+      qrAttempted.current
+    )
+      return;
+    qrAttempted.current = true;
+    void join({ pin: pendingEntryPin });
+  }, [
+    pendingEntryPin,
+    sessionId,
+    busy,
+    joinLock.ready,
+    deviceLocked,
+    entryLocation.eligible,
+    entryLocation.checking,
+    join,
+  ]);
   const overrideLocation = async (secret: string): Promise<void> => {
     if (busyRef.current)
       throw new Error("Vui lòng đợi thao tác hiện tại hoàn tất.");
     const current = snapshot.current;
     if (!current) {
-      await entryLocation.approve(secret);
+      // Claim QR resumption before approval updates can trigger the auto-join effect.
+      const wasAttempted = qrAttempted.current;
+      if (pendingEntryPin) qrAttempted.current = true;
+      const approval = await entryLocation
+        .approve(secret)
+        .catch((error: unknown) => {
+          qrAttempted.current = wasAttempted;
+          throw error;
+        });
       setError("");
+      if (pendingEntryPin) {
+        const accepted = await join({
+          pin: pendingEntryPin,
+          locationOverrideApproval: approval.token,
+        });
+        if (!accepted)
+          throw new Error(
+            joinFailure.current || "Không thể mở cuộc bầu cử từ mã QR.",
+          );
+      }
       return;
     }
     busyRef.current = true;
@@ -405,12 +465,6 @@ export function usePublicElection() {
       if (mounted.current) setBusy(false);
     }
   };
-  // Clear the URL code param on mount if present (prevents re-processing)
-  useEffect(() => {
-    if (initialPinValue && window.location.search) {
-      // Don't clear immediately - let the initialPin effect handle it
-    }
-  }, [initialPinValue]);
   return {
     session,
     connectionApproved,
@@ -437,7 +491,7 @@ export function usePublicElection() {
     submit,
     leave,
     refresh,
-    initialPin: initialPinValue,
+    initialPin: pendingEntryPin,
     ineligibleError,
     lastFailedPin,
     deviceLocked,

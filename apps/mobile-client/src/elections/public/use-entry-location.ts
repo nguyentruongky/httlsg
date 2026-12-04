@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { readPublicEntryLocation, publicErrorMessage } from "./api";
-import { createRequestId } from "@org/core";
+import { createRequestId, type PublicEntryLocation } from "@org/core";
 import { electionKeys } from "../hooks/query-keys";
 
 type Approval = { token: string; expiresAt: number };
 export function useEntryLocation(enabled: boolean) {
   const [scope] = useState(createRequestId);
   const [approval, setApproval] = useState<Approval | null>(null);
-  const [blocked, setBlocked] = useState<string | null>(null);
+  const [blocked, setBlocked] = useState<{
+    message: string;
+    reason: NonNullable<PublicEntryLocation["reason"]>;
+  } | null>(null);
   const active = useRef(enabled);
   const controller = useRef<AbortController | null>(null);
   const query = useQuery({
@@ -60,6 +63,7 @@ export function useEntryLocation(enabled: boolean) {
         throw new Error(result.message);
       setApproval({ token: result.approval, expiresAt: result.expiresAt });
       setBlocked(null);
+      return { token: result.approval, expiresAt: result.expiresAt };
     } finally {
       mutation.reset();
     }
@@ -68,10 +72,16 @@ export function useEntryLocation(enabled: boolean) {
     setBlocked(null);
     await query.refetch();
   };
-  const block = useCallback((message: string) => {
-    setBlocked(message);
-    setApproval(null);
-  }, []);
+  const block = useCallback(
+    (
+      message: string,
+      reason: NonNullable<PublicEntryLocation["reason"]> = "location_failed",
+    ) => {
+      setBlocked({ message, reason });
+      setApproval(null);
+    },
+    [],
+  );
   const clear = useCallback(() => {
     setApproval(null);
     setBlocked(null);
@@ -87,13 +97,22 @@ export function useEntryLocation(enabled: boolean) {
           query.data.eligible)),
     checking: query.isFetching || mutation.isPending,
     message:
-      blocked ??
+      blocked?.message ??
       (approved
         ? "Đã xác nhận khu vực. Bạn có thể nhập mã OTP."
         : query.error
           ? publicErrorMessage(query.error)
           : (query.data?.message ?? "Đang kiểm tra khu vực kết nối…")),
     approval: approved ? approval.token : undefined,
+    issueReason:
+      approved || query.isFetching || mutation.isPending
+        ? null
+        : (blocked?.reason ??
+          (query.error
+            ? ("network" as const)
+            : query.data?.eligible === false
+              ? (query.data.reason ?? "location_failed")
+              : null)),
     approve,
     retry,
     block,

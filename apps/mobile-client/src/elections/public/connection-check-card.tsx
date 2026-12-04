@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { PublicElectionSession } from "@org/core";
 import { checkPublicElectionConnection } from "./connection-check";
 import { ElectionEligibilityError } from "./eligibility-error";
+import { LoadingView } from "@org/ui";
 type CheckResult = NonNullable<
   Awaited<ReturnType<typeof checkPublicElectionConnection>>
 >;
@@ -49,7 +50,8 @@ export function PublicConnectionCheck({
       controller.abort();
     };
   }, [session.id, session.connection.admissionId]);
-  if (!failure && !unexpectedError) return null;
+  if (!failure && !unexpectedError)
+    return <LoadingView message="Đang mở bầu cử…" />;
   return (
     <ElectionEligibilityError
       session={session}

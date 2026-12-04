@@ -140,14 +140,19 @@ export function ElectionEligibilityError({
   radiusMeters,
   maximumAccuracyMeters,
   onBack,
+  message,
 }: {
-  session: PublicElectionSession;
+  session: Pick<PublicElectionSession, "title"> &
+    Partial<
+      Pick<PublicElectionSession, "radiusMeters" | "maximumAccuracyMeters">
+    >;
   reason: Reason | null;
   distanceMeters?: number | null;
   accuracyMeters?: number | null;
   radiusMeters?: number;
   maximumAccuracyMeters?: number;
   onBack: () => void;
+  message?: string;
 }) {
   const locationError = Boolean(reason?.startsWith("location_"));
   const networkError =
@@ -179,9 +184,10 @@ export function ElectionEligibilityError({
           role="alert"
           className="mt-5 w-full min-w-0 text-center leading-relaxed text-[#5e6174]"
         >
-          {reason
-            ? descriptions[reason]
-            : "Chưa xác nhận được điều kiện tham gia. Vui lòng quay về và thử lại."}
+          {message ??
+            (reason
+              ? descriptions[reason]
+              : "Chưa xác nhận được điều kiện tham gia. Vui lòng quay về và thử lại.")}
         </SingleLineText>
         {reason === "location_denied" && (
           <div className="mt-5 w-full">

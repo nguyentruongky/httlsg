@@ -111,6 +111,9 @@ export type PublicElectionJoin = {
 export const PublicEntryLocationSchema = z.object({
   eligible: z.boolean(),
   message: z.string(),
+  reason: z
+    .enum(["location_outside", "location_failed", "session_unavailable"])
+    .optional(),
   approval: z.string().optional(),
   expiresAt: z.number().finite().optional(),
 });
