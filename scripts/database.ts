@@ -539,6 +539,8 @@ async function main() {
       await pool().query(await readFile(resolve("database/069_public_election_join_ip.sql"), "utf8"));
     if (!(await pool().query("SELECT 1 FROM church.schema_migrations WHERE version=70")).rowCount)
       await pool().query(await readFile(resolve("database/070_public_election_attempt_location.sql"), "utf8"));
+    if (!(await pool().query("SELECT 1 FROM church.schema_migrations WHERE version=71")).rowCount)
+      await pool().query(await readFile(resolve("database/071_election_external_audit.sql"), "utf8"));
     console.log("Church migrations are up to date.");
   }
 

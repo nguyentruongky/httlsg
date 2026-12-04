@@ -11,18 +11,17 @@ export async function electionOtpDocument(
   items: Array<{ order: number; pin: string; usedAt: string | null }>,
   baseUrl?: string,
 ): Promise<Buffer> {
-  // Pre-generate all QR codes
-  const qrCodeCache = new Map<string, Buffer>();
+  // Keep each generated image with its card so rendering cannot use a different URL.
+  const cards: Array<{ item: (typeof items)[number]; qrBuffer: Buffer }> = [];
   for (const item of items) {
-    const qrUrl = `${baseUrl ?? `http://localhost:5173`}/bau-cu?code=${item.pin}`;
-    if (!qrCodeCache.has(qrUrl)) {
-      const buffer = await QRCode.toBuffer(qrUrl, {
-        width: 128,
-        margin: 1,
-        errorCorrectionLevel: "M",
-      });
-      qrCodeCache.set(qrUrl, buffer);
-    }
+    const qrUrl = new URL("/bau-cu", baseUrl ?? "http://localhost:5173");
+    qrUrl.searchParams.set("code", item.pin);
+    const qrBuffer = await QRCode.toBuffer(qrUrl.toString(), {
+      width: 128,
+      margin: 1,
+      errorCorrectionLevel: "M",
+    });
+    cards.push({ item, qrBuffer });
   }
 
   return new Promise((resolve, reject) => {
@@ -41,9 +40,8 @@ export async function electionOtpDocument(
         process.env.ELECTION_PDF_FONT ??
           join(process.cwd(), "assets/NotoSans-Regular.ttf"),
       );
-      for (let index = 0; index < items.length; index++) {
+      for (const [index, { item, qrBuffer }] of cards.entries()) {
         if (index % 8 === 0) doc.addPage();
-        const item = items[index];
         const used = Boolean(item.usedAt);
         const secondaryColor = used ? "#686a65" : "#5e5c55";
         const width = (doc.page.width - 76) / 2;
@@ -87,8 +85,6 @@ export async function electionOtpDocument(
           .strokeColor(used ? "#d2d3d0" : "#e6e4dd")
           .stroke();
         // QR Code
-const qrUrl = `${baseUrl ?? `http://localhost:5173`}/vote?code=${item.pin}`;
-        const qrBuffer = qrCodeCache.get(qrUrl)!;
         const qrSize = 90;
         const qrX = x + (width - qrSize) / 2;
         const qrY = dividerY + 12;

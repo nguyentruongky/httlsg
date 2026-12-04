@@ -36,13 +36,21 @@ export function matchesElectionName(name: string, query: string) {
     .filter(Boolean)
     .every((token) => words.some((word) => word.startsWith(token)));
 }
-export const PublicLocationInput = z.object({
-  nonce: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+export const PublicPositionInput = z.object({
   latitude: z.number().finite().min(-90).max(90),
   longitude: z.number().finite().min(-180).max(180),
   accuracy: z.number().finite().positive().max(100000),
   measuredAt: z.number().finite().positive(),
 });
+export const PublicLocationInput = PublicPositionInput.extend({
+  nonce: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+});
+export const PublicJoinInput = z
+  .object({
+    pin: z.string().regex(/^\d{6}$/, "Nhập đủ 6 chữ số OTP."),
+    location: PublicPositionInput,
+  })
+  .strict();
 export const PublicVoteInput = z
   .object({
     requestId: z.uuid(),

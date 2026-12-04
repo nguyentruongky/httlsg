@@ -371,7 +371,7 @@ export function ElectionResults({
                   <colgroup>
                     <col className="w-[7%]" />
                     <col />
-                    <col className="w-[9%]" />
+                    <col className="w-20 sm:w-24" />
                     <col className="w-[26%]" />
                   </colgroup>
                   <thead>
@@ -382,7 +382,7 @@ export function ElectionResults({
                       <th scope="col" className="py-4 pr-4">
                         Họ tên
                       </th>
-                      <th scope="col" className="py-4 pr-4 text-right">
+                      <th scope="col" className="whitespace-nowrap py-4 pr-4 text-right">
                         Phiếu
                       </th>
                       <th scope="col" className="py-4 text-right">
@@ -405,7 +405,7 @@ export function ElectionResults({
                           <td className="wrap-break-word py-4 pr-4 align-top font-medium text-[#1e211c]">
                             {result.full_name}
                           </td>
-                          <td className="py-4 pr-4 text-right align-top font-semibold tabular-nums text-[#1e211c]">
+                          <td className="whitespace-nowrap py-4 pr-4 text-right align-top font-semibold tabular-nums text-[#1e211c]">
                             {result.votes}
                           </td>
                           <td className="py-4 align-top">

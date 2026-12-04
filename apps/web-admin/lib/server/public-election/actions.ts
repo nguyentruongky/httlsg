@@ -1,6 +1,6 @@
-import { z } from "zod";
 import {
   PublicLocationInput,
+  PublicJoinInput,
   PublicVoteInput,
   PUBLIC_LOCATION_CHALLENGE_MS,
 } from "@org/core";
@@ -15,14 +15,12 @@ import {
   publicSessionSnapshot,
   requirePublicAvailable,
 } from "./session";
-import { recordPublicLocation } from "./location";
+import { recordPublicLocation, validatePublicPosition } from "./location";
 import {
   developmentElectionSession,
   isDevelopmentElectionPin,
 } from "./development-pin";
-export const JoinInput = z
-  .object({ pin: z.string().regex(/^\d{6}$/, "Nhập đủ 6 chữ số OTP.") })
-  .strict();
+export const JoinInput = PublicJoinInput;
 export async function joinPublicElection(
   db: DB,
   browser: string,
@@ -79,6 +77,8 @@ export async function joinPublicElection(
       "Mã OTP đã được sử dụng. Vui lòng xin mã mới.",
       "OTP_ALREADY_USED",
     );
+  // Location failures must never consume a code or change its admission.
+  validatePublicPosition(session, data.location);
   const entryHash = publicCredentialHash("pin", data.pin);
   const admission = (
     await db.query(

@@ -13,11 +13,12 @@ import {
   PublicElectionError,
   publicErrorMessage,
 } from "./api";
+import { currentElectionLocation } from "./location";
 import { verifyPublicElectionLocation } from "./location-verification";
 import { submitPublicElectionVote } from "./vote-submission";
 import { readPublicDraft, storePublicDraft } from "./draft";
 const initialId = () =>
-  /^\/vote\/([a-f0-9-]{36})\/?$/i.exec(window.location.pathname)?.[1] ?? "";
+  /^\/bau-cu\/([a-f0-9-]{36})\/?$/i.exec(window.location.pathname)?.[1] ?? "";
 const initialPin = () => {
   const params = new URLSearchParams(window.location.search);
   return params.get("code")?.replace(/\D/g, "").slice(0, 6) ?? "";
@@ -98,7 +99,7 @@ export function usePublicElection() {
     setQuery("");
     setSelected([]);
     setAttempt(null);
-    window.history.replaceState({}, "", "/vote");
+    window.history.replaceState({}, "", "/bau-cu");
   }, []);
   const accept = useCallback((value: PublicElectionSession) => {
     if (!mounted.current) return;
@@ -175,9 +176,19 @@ export function usePublicElection() {
       setError("");
       setIneligibleError(null);
       try {
+        const position = await currentElectionLocation();
+        if (controller.signal.aborted) return false;
         const value = await publicElectionRequest<PublicElectionSession>(
           "join",
-          credentials,
+          {
+            ...credentials,
+            location: {
+              latitude: position.coords.latitude,
+              longitude: position.coords.longitude,
+              accuracy: position.coords.accuracy,
+              measuredAt: position.timestamp,
+            },
+          },
           controller.signal,
         );
         if (!mounted.current || controller.signal.aborted) return false;
@@ -189,7 +200,7 @@ export function usePublicElection() {
         setAttempt(null);
         setTab("candidates");
         setLastFailedPin(null);
-        window.history.replaceState({}, "", `/vote/${value.id}`);
+        window.history.replaceState({}, "", `/bau-cu/${value.id}`);
         // Clear the code from URL after successful join
         if (window.location.search) {
           window.history.replaceState({}, "", window.location.pathname);

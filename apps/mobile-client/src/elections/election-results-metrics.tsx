@@ -31,7 +31,11 @@ export function ElectionResultsMetrics({
   countedBallots?: ReactNode;
 }) {
   return (
-    <dl className="grid grid-cols-3 gap-3 sm:gap-4">
+    <dl
+      aria-label="Thống kê kết quả bầu cử"
+      tabIndex={0}
+      className="grid max-w-full min-w-0 auto-cols-[15rem] grid-flow-col gap-3 overflow-x-auto pb-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:auto-cols-auto sm:grid-flow-row sm:grid-cols-3 sm:gap-4"
+    >
       {countedBallots}
       {electionSummaryMetrics(summary).map(({ id, ...metric }) => (
         <ElectionStatCard key={id} {...metric} icon={icons[id]} />

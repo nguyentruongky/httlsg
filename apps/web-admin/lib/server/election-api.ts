@@ -1,3 +1,5 @@
+import { externalAuditAction } from "./election-external-audit/api";
+import { scheduleExternalAuditDelivery } from "./election-external-audit/delivery";
 import { z } from "zod";
 import { withActor } from "./session";
 import {
@@ -16,11 +18,11 @@ export async function electionApi(request: Request, path: string[]) {
   try {
     const route = path.join("/");
     const getRoute =
-      /^(elections(?:\/\d+(?:\/(?:audit|candidates|template|candidate-search|scrutineers|public-session|public-otps))?)?|rounds\/assigned|rounds\/\d+\/(?:candidates|tickets|results(?:\/export)?|my-report|team-report))$/.test(
+      /^(elections(?:\/\d+(?:\/(?:audit|external-audit|candidates|template|candidate-search|scrutineers|public-session|public-otps))?)?|rounds\/assigned|rounds\/\d+\/(?:candidates|tickets|results(?:\/export)?|my-report|team-report))$/.test(
         route,
       );
     const postRoute =
-      /^(elections(?:\/\d+\/(?:candidates(?:\/import)?|scrutineers|public-session|public-otps|counted-ballots|rounds|archive|backup|edit|delete))?|rounds\/\d+\/(?:tickets|verify-otp|heartbeat|configure|start|manual-checking|stop|reopen|prepare-next)|tickets\/\d+\/void|tickets\/online\/[0-9a-fA-F-]+\/void)$/.test(
+      /^(elections(?:\/\d+\/(?:candidates(?:\/import)?|scrutineers|public-session|public-otps|counted-ballots|rounds|archive|backup|external-audit|edit|delete))?|rounds\/\d+\/(?:tickets|verify-otp|heartbeat|configure|start|manual-checking|stop|reopen|prepare-next)|tickets\/\d+\/void|tickets\/online\/[0-9a-fA-F-]+\/void)$/.test(
         route,
       );
     const putRoute = /^elections\/\d+\/candidates$/.test(route);
@@ -41,6 +43,8 @@ export async function electionApi(request: Request, path: string[]) {
     const input = write
       ? await body(request, 15000000)
       : Object.fromEntries(new URL(request.url).searchParams);
+    if (path[0] === "elections" && path[2] === "external-audit")
+      return json(await externalAuditAction(request, path[1], input, write));
     const value = await withActor(
       request,
       async (db, actor) => {
@@ -166,6 +170,7 @@ export async function electionApi(request: Request, path: string[]) {
       },
       false,
     );
+    if (write) scheduleExternalAuditDelivery();
     if (value?.bytes)
       return new Response(new Uint8Array(value.bytes), {
         headers: {

@@ -1,3 +1,4 @@
+import { scheduleExternalAuditDelivery } from "../election-external-audit/delivery";
 import { publicRequestLocation } from "./request-location";
 import { z } from "zod";
 import { transaction } from "../db";
@@ -109,6 +110,7 @@ async function handlePublicElectionApi(request: Request, path: string[]) {
         );
       });
     }, request.signal);
+    if (request.method === "POST") scheduleExternalAuditDelivery();
     // Expected join errors are returned to commit counters and security logs.
     if (value instanceof HttpError) throw value;
     return respond(json(value));

@@ -1,3 +1,7 @@
+import {
+  requireJoinNetworkAvailable,
+  recordJoinNetworkFailure,
+} from "./join-network";
 import { ZodError } from "zod";
 import type { DB } from "../db";
 import { HttpError } from "../http";
@@ -47,6 +51,21 @@ export async function attemptPublicElectionJoin(
   clientIp: string | null,
   location?: PublicRequestLocation,
 ) {
+  try {
+    await requireJoinNetworkAvailable(db, clientIp);
+  } catch (error) {
+    if (!(error instanceof HttpError)) throw error;
+    await logAttempt(
+      db,
+      hash,
+      "locked",
+      error.code ?? "PUBLIC_JOIN_THROTTLED",
+      0,
+      clientIp,
+      location,
+    );
+    return error;
+  }
   await db.query(
     "INSERT INTO church.election_public_join_guards(browser_hash) VALUES($1) ON CONFLICT DO NOTHING",
     [hash],
@@ -106,7 +125,27 @@ export async function attemptPublicElectionJoin(
         ["SESSION_NOT_FOUND", "SESSION_CHANGED", "OTP_ALREADY_USED"].includes(
           error.code ?? "",
         ));
-    if (!invalid) throw error;
+    if (!invalid) {
+      if (
+        error instanceof HttpError &&
+        error.status >= 400 &&
+        error.status < 500
+      ) {
+        // Preserve location/availability denials without counting them as wrong OTPs.
+        await logAttempt(
+          db,
+          hash,
+          "invalid",
+          error.code ?? "ADMISSION_DENIED",
+          failures,
+          clientIp,
+          location,
+        );
+        return error;
+      }
+      throw error;
+    }
+    await recordJoinNetworkFailure(db, clientIp);
     const updated = (
       await db.query<{ failures: number; locked_until: Date | null }>(
         `UPDATE church.election_public_join_guards

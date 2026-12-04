@@ -27,6 +27,8 @@ export const electionKeys = {
     [...electionKeys.detail(electionId), "scrutineers"] as const,
   audit: (electionId: number) =>
     [...electionKeys.detail(electionId), "audit"] as const,
+  externalAudit: (electionId: number, actorId: string) =>
+    [...electionKeys.detail(electionId), "external-audit", actorId] as const,
   activity: (electionId: number) =>
     [...electionKeys.detail(electionId), "activity"] as const,
   public: (sessionId: string) => ["public-election", sessionId] as const,

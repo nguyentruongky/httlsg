@@ -1,3 +1,4 @@
+import { ExternalAuditPanel } from "./external-audit-panel";
 import { AUDIT_FILTERS, auditFeed, type AuditFilter } from "./audit-feed";
 import { AuditFeedList } from "./audit-feed-list";
 import { LoadingView } from "@org/ui";
@@ -46,6 +47,7 @@ export function ElectionAudit({
   const count = entries.length;
   return (
     <div className="space-y-4 text-[#20231f]">
+      <ExternalAuditPanel key={election} electionId={election} />
       <AuditSummary
         data={data}
         onInvalid={() => {

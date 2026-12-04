@@ -8,7 +8,7 @@ export function publicQrCredential(
     const url = new URL(raw, window.location.origin);
     if (
       url.origin !== window.location.origin ||
-      !/^\/vote\/?$/.test(url.pathname)
+      !/^\/bau-cu\/?$/.test(url.pathname)
     )
       throw new Error();
     const token =

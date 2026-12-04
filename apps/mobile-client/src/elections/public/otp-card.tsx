@@ -25,7 +25,7 @@ export function OtpCard({
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const qrCanvasRef = useRef<HTMLCanvasElement>(null);
   const qrGenerated = useRef(false);
-  const qrUrl = `${baseUrl ?? window.location.origin}/vote?code=${item.pin}`;
+  const qrUrl = `${baseUrl ?? window.location.origin}/bau-cu?code=${item.pin}`;
   useEffect(() => {
     if (qrGenerated.current || !qrCanvasRef.current) return;
     QRCode.toCanvas(qrCanvasRef.current, qrUrl, {

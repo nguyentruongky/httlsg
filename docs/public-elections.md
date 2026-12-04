@@ -9,7 +9,7 @@ was not registered, leaving `client_ip` absent and causing PostgreSQL `42703`
 `inet` column and index, including when version 066 is already recorded or the
 IP schema was previously applied by hand. It preserves existing join records.
 
-Voters enter at `/vote`, without a staff account, using an exact six-digit OTP. QR scanning and QR invite links are currently disabled; the join API accepts only OTP credentials. Old QR links show a prompt to enter an OTP instead. `/vote/:sessionId` restores an existing browser admission after refresh; knowing that URL alone does not grant access.
+Voters enter at `/bau-cu`, without a staff account, using an exact six-digit OTP. QR scanning and QR invite links are currently disabled; the join API accepts only OTP credentials. Old QR links show a prompt to enter an OTP instead. `/bau-cu/:sessionId` restores an existing browser admission after refresh; knowing that URL alone does not grant access.
 
 Each OTP is single-use: the first successful join atomically claims it for one browser. Another browser receives `OTP_ALREADY_USED`; retries from the original browser recover its existing admission. Saving new session credentials resets consumption. In `NODE_ENV=development`, `123456` resolves the enabled public session even if its stored PIN was generated before this default existed. If several sessions are enabled, set `PUBLIC_ELECTION_DEV_ID` to the intended election ID. An administrator must configure and enable a public session with its actual location first; missing configuration produces an explicit setup error. Election status, location verification, and single-use checks still apply. Production never accepts this development shortcut and always generates random PINs. Migration 056 retires previously shared credentials with existing admissions until an organizer generates fresh ones; it preserves existing admissions and ballots.
 
@@ -24,6 +24,10 @@ Address autocomplete and reverse lookup use Photon through the admin-only `/api/
 After saving the location, use **Danh sách OTP** to generate 1–1,000 additional six-digit codes per batch. Each code independently admits one browser to the same election. Adding a batch preserves previous codes, verification state, and ballots. Repeated generation requests with the same request ID recover the same batch. Code hashes are reserved globally and consumed codes are never recycled into batches.
 
 The OTP tab uses a short quantity input beside **Tạo danh sách mã OTP**, with refresh beside the used-code count. Cards show the election name, six-digit code, usage instructions, and used/unused status. **Tải danh sách mã** downloads all generated codes as an A4 PDF with eight cards per page; leading zeros are preserved. **Xem trước khi in** opens that exact PDF with print and download actions. Browsers without an embedded PDF viewer can open the same file in a separate window. The list remains downloadable after leaving and reopening Cài đặt. Codes are stored encrypted with AES-256-GCM using `SESSION_SECRET`, alongside HMAC hashes for lookup; retain the original secret to decrypt historical downloads. Code values are never written to audit logs. Only election administrators can list, generate, or download them.
+
+PDF cards keep each generated QR image with its OTP to avoid URL cache mismatches
+causing export failures (HTTP 503). QR images use `/bau-cu?code=...` on `APP_ORIGIN`,
+falling back to the request Origin header or request URL origin.
 
 Use the existing election start/end controls. Verified voters wait in the lobby until the election opens. The page polls every five seconds only while the session is open and no vote receipt exists. Waiting voters use **Làm mới trạng thái**; closed, cancelled and submitted sessions do not poll. Online elections have no automatic expiry; use the online-voting switch or end the election to stop participation. OTPs remain single-use.
 
@@ -341,3 +345,175 @@ same-network lock isolation, canceled offline retries, receipt restoration and
 closure between commit and acknowledgment. Database fault checks covered rollback,
 lock deadlines and quota-window expiry. Sanitized reports and replay harnesses are
 retained locally under `.local-data/election-capacity-2026-12-02/`.
+
+## Six-digit OTP admission hardening (3 December 2026)
+
+There is no timed admission window or additional migration for this hardening.
+Organizers manually enable/disable **Cho phép bầu cử trực tuyến** and use the
+existing election phase/start/end controls. Turning online voting off stops new
+joins and ballot submissions; turning it on restores access subject to the
+current election phase. Codes may be generated and printed in advance, then
+distributed individually at the venue. Existing admissions and votes are retained.
+Deploy the updated API and mobile client together because join requests now
+require location data.
+
+The browser obtains fresh GPS before sending `{ pin, location }` to the join
+endpoint. The server checks freshness, accuracy and the configured geofence
+before creating/updating an admission or consuming its OTP, using the same
+position-validation function as the later nonce-based location and ballot
+checks. Invalid location leaves the code unconsumed. Initial GPS is not stored
+or logged. Connection diagnostics, nonce verification and fresh GPS at final
+submission remain required. Mobile data is supported; IP-derived coordinates
+are diagnostic information, never a venue geofence.
+
+The existing three-failure browser lock remains. An additional PostgreSQL-backed
+network counter permits 60 failed code validations per one-minute window across
+cookies and application instances. After that, new join requests on that network
+receive `PUBLIC_JOIN_THROTTLED` (HTTP 429) and the remaining wait in `Retry-After`.
+Successful joins do not consume this failure quota. In-flight requests can pass
+the initial counter read concurrently, so this is a bounded abuse mitigation,
+not an exact 60-request concurrency barrier. Existing admitted session reads,
+location checks and ballot submissions do not use this join-only counter.
+An abusive user, or many genuine typing errors behind one carrier IP, can
+briefly block other new joins on that IP. The restriction expires automatically;
+it is deliberately separate from the much larger normal-traffic network quota.
+The counter stores a hashed IP-derived key, not an OTP or raw GPS position.
+
+Deploy only behind a trusted proxy that overwrites forwarded client-IP headers.
+Deployment-level bot/firewall protection should supplement these application
+limits; no hosting firewall configuration was changed by this implementation.
+Six-digit codes and rate limits reduce guessing but cannot eliminate distributed
+guessing. Browser GPS can be fabricated: this flow prevents ordinary remote
+participation, not deliberate location spoofing. Physical code distribution is
+still part of the presence check.
+
+Validation for this change: `npm run typecheck` passed. No tests, manual checks,
+load runs, database migrations or deployments were performed. The earlier local
+capacity results predate this change and do not validate its runtime behavior.
+
+## Independent Axiom audit
+
+Migration **071** (`071_election_external_audit.sql`) creates a durable outbox and
+transactional database triggers. Apply it with election writes paused, before deploying the updated API and
+mobile client together. It takes capture barriers for a consistent backfill and
+aborts if it cannot acquire them within five seconds. It has not been applied or deployed by this change.
+The migration backfills existing online/paper ballots and cancellations as
+**historical snapshots**. Those copies were not independently witnessed when
+originally submitted. Existing OTP/access history is not backfilled.
+
+The outbox captures new online and paper ballot acceptance, cancellations,
+OTP validation outcomes, admissions and organizer election status actions. Failed
+location/availability checks are recorded without incrementing wrong-OTP counts.
+Only domain operations reaching these persisted records are covered; this is
+not a complete reverse-proxy access log. Requests rejected before the domain
+transaction, crashes and a fully unavailable database may leave no audit event.
+
+Accepted ballots/cancellations and their outbox entries commit together. Outbox
+capture is required, so an outbox database error rolls back the operation rather
+than silently accepting an unaudited ballot. Axiom availability is independent:
+provider errors do not block voting. The application role can update delivery
+metadata but cannot update event contents or delete outbox entries. This does
+not restrict database owners/superusers or make the database tamper-proof.
+
+### Setup and operation
+
+1. Create an Axiom events dataset in the selected edge region, with retention
+   covering the entire election and review period. Use a separately controlled
+   audit account if independent custody matters.
+2. Configure these **server-only** variables in web-admin:
+   - `AXIOM_AUDIT_REGION`: `us-east-1` (default) or `eu-central-1`.
+   - `AXIOM_AUDIT_DATASET`: dataset name containing only letters, digits, `_`, `-`.
+   - `AXIOM_AUDIT_SOURCE`: unique, stable identifier for this database/environment,
+     such as `church-production`. Never reuse it for a QA clone.
+   - `AXIOM_AUDIT_INGEST_TOKEN`: API token with ingest-only access to that dataset.
+   - `AXIOM_AUDIT_QUERY_TOKEN`: separate API token with read/query-only access.
+   - `CRON_SECRET`: protects the delivery route using bearer authentication.
+3. The worker `/api/cron/election-external-audit` is available, but its Vercel cron
+   schedule is disabled for Hobby plan compatibility. To schedule it externally,
+   call the route with `Authorization: Bearer <secret>`.
+   Successful/expected-error election writes also schedule a best-effort delivery
+   after the response. Missing Axiom configuration retains events locally.
+4. In the election's **Log sự kiện** tab, use **Nhật ký độc lập · Axiom**. The
+   panel shows pending, failed and delivered counts. It includes unscoped OTP
+   events shared across elections. **Gửi nhật ký đang chờ** attempts due events
+   for this election and unscoped access events; it respects retry backoff.
+5. After closing voting, wait for pending events to reach zero and select
+   **Đối chiếu với Axiom**. Download the JSON details for the review record.
+
+Delivery claims up to 100 events per batch, with a 60-second lease and
+`FOR UPDATE SKIP LOCKED`, then releases the database connection before the HTTP
+call. Each invocation processes at most three batches. Failures persist with
+exponential backoff, capped at one hour, without an automatic discard limit.
+Expired worker leases can be recovered. HTTP timeout is eight seconds. A lost
+acknowledgment or partial ingestion retries the batch using the same event IDs;
+Axiom can contain duplicates, which reconciliation deduplicates explicitly.
+More than one payload for an event ID is treated as a conflict. Ingest success
+requires the provider to confirm every event; HTTP success alone is insufficient.
+
+The integration uses Axiom's [JSON ingestion API](https://axiom.co/docs/restapi/ingest)
+and [tabular APL query API](https://axiom.co/docs/restapi/query). Only the two
+supported Axiom edge hosts receive credentials, and redirects are rejected.
+Provider errors are sanitized. No browser receives either token. Keep source,
+dataset and region stable; changing them does not replay already delivered rows.
+
+### Data and reconciliation
+
+External events contain a stable UUID, event type, environment scope, election
+ID when known, original event time and a whitelisted JSON record. Ballot records
+include receipt ID, online/paper source, round ID, candidate IDs and original
+classification. Cancellations retain the original receipt and a generic
+`organizer_void` reason; free-text reasons remain in the church database to avoid
+exporting personal details. Operator/device references are pseudonymous hashes.
+No OTP values/hashes, cookies, IP addresses, GPS coordinates, names or phone
+numbers are sent. Accepted ballot records are not linked to device references.
+Global OTP events deliberately have no fabricated election ID.
+
+Reconciliation fetches accepted/cancelled ballot events directly from Axiom,
+scoped to the configured environment and election, with keyset pagination over
+unique event IDs. Duplicate identical deliveries count once; differing payloads,
+multiple acceptance events for one receipt, orphan cancellations, missing receipts
+on either side and changed ballot contents are reported. Candidate totals are
+recomputed from valid, non-cancelled ballots from each source independently.
+Zero-vote candidates are included. The report compares with a single SQL snapshot
+of the authoritative ballot tables, not with the outbox or a delivery-success flag.
+It rereads the snapshot afterwards to detect concurrent changes. Closed, stable
+elections with no pending events can receive a final report; a mismatch remains
+a mismatch even when final. Checks during voting or pending delivery are
+provisional. Ingestion/query visibility can lag, so retry a missing-record report
+after delivery finishes. A displayed report is a point-in-time snapshot.
+
+Provider responses are validated. Partial query results, timeouts, malformed data
+or the 20,000-event/25-second query budget produce an unavailable/error result,
+never a successful truncated reconciliation. Retention expiry or manual deletion
+of Axiom events appears as missing evidence. Only ballot events are reconciled
+automatically; access/status events can be inspected independently in Axiom, for
+example (replace dataset and source):
+
+```kusto
+['election-audit']
+| where audit_source == 'church-production'
+| where event_type in ('access.otp', 'access.admitted', 'status.changed')
+| project _time, event_id, election_id, event_type, occurred_at, event_json
+| order by _time desc
+```
+
+This is independent storage of server-generated evidence, not an independent
+voting authority. A compromised server can still fabricate or omit evidence
+before delivery. Locked WORM archives and client-side witnessing are not included.
+No account, dataset or credentials were created, and no data was sent to Axiom
+as part of implementation. No tests or manual/load testing were run; typechecking
+is static validation and cannot establish SQL, provider or deployment correctness.
+
+### New modules
+
+- `database/071_election_external_audit.sql`: outbox, transactional capture and historical snapshots.
+- `packages/core/src/election-external-audit.ts`: validated shared status, ballot and report contracts.
+- `apps/web-admin/lib/server/election-external-audit/provider.ts`: Axiom configuration, ingestion and paginated reads.
+- `apps/web-admin/lib/server/election-external-audit/delivery.ts`: leasing, durable retries and after-response delivery.
+- `apps/web-admin/lib/server/election-external-audit/repository.ts`: queue status and authoritative ballot snapshots.
+- `apps/web-admin/lib/server/election-external-audit/reconciliation.ts`: pure receipt/classification/tally comparison.
+- `apps/web-admin/lib/server/election-external-audit/api.ts`: authorized organizer operations outside long database transactions.
+- `apps/web-admin/app/api/cron/election-external-audit/route.ts`: authenticated scheduled delivery.
+- `apps/mobile-client/src/elections/api/external-audit.ts`: typed organizer requests and response validation.
+- `apps/mobile-client/src/elections/hooks/use-external-audit.ts`: identity-scoped queries and delivery/reconciliation mutations.
+- `apps/mobile-client/src/elections/external-audit-panel.tsx`: organizer queue status, comparison and report download.

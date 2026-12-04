@@ -1,6 +1,7 @@
 import {
   electionDistanceMeters,
   PublicLocationInput,
+  PublicPositionInput,
   PUBLIC_LOCATION_CHALLENGE_MS,
 } from "@org/core";
 import type { z } from "zod";
@@ -21,6 +22,17 @@ export function validatePublicLocation(
       "Yêu cầu xác thực vị trí đã hết hạn. Vui lòng thử lại.",
       "LOCATION_CHALLENGE_EXPIRED",
     );
+  return validatePublicPosition(session, input);
+}
+export function validatePublicPosition(
+  session: {
+    latitude: number;
+    longitude: number;
+    radius_meters: number;
+    maximum_accuracy_meters: number;
+  },
+  input: z.infer<typeof PublicPositionInput>,
+) {
   const age = Date.now() - input.measuredAt;
   if (age > PUBLIC_LOCATION_CHALLENGE_MS || age < -30000)
     throw new HttpError(

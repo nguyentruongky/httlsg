@@ -31,7 +31,7 @@ const client = new QueryClient({
 const root = createRoot(document.getElementById("root")!);
 root.render(<LoadingView />);
 async function start() {
-  if (/^\/vote(?:\/|$)/.test(window.location.pathname)) {
+  if (/^\/bau-cu(?:\/|$)/.test(window.location.pathname)) {
     const { PublicElectionPage } =
       await import("./elections/public/public-election-page");
     root.render(
