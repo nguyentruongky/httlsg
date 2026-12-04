@@ -1482,9 +1482,9 @@
     "semantic_hash": ""
   },
   "apps/web-admin/next-env.d.ts": {
-    "mtime": 1796346427.2966106,
-    "seen": 1796347090.272335,
-    "ast_hash": "aa94238a90e7d04b7a47ecc3145ba6a0",
+    "mtime": 1796347091.4312994,
+    "seen": 1796348264.584409,
+    "ast_hash": "8195d2c60ce847a459ae9d308d6a5724",
     "semantic_hash": ""
   },
   "apps/web-admin/next.config.ts": {
@@ -1932,9 +1932,9 @@
     "semantic_hash": ""
   },
   "scripts/database.ts": {
-    "mtime": 1796251249.5401475,
-    "seen": 1796251510.7938309,
-    "ast_hash": "3d4693cca345525599dcfbc375ef3b4d",
+    "mtime": 1796348260.4091573,
+    "seen": 1796348264.586367,
+    "ast_hash": "957684da346eb04dec8f9f96fd049ebb",
     "semantic_hash": ""
   },
   "scripts/dev.mjs": {
@@ -2802,15 +2802,15 @@
     "semantic_hash": ""
   },
   "docs/election.md": {
-    "mtime": 1796245261.6234257,
-    "seen": 1796245285.905196,
-    "ast_hash": "883338700353fc51003a03b796f74394",
+    "mtime": 1796349105.7805552,
+    "seen": 1796349109.932959,
+    "ast_hash": "02ce5fc0a78f124ec412c75c70b03457",
     "semantic_hash": ""
   },
   "apps/mobile-client/src/elections/candidate-manager.tsx": {
-    "mtime": 1796245574.1372447,
-    "seen": 1796245688.733574,
-    "ast_hash": "aeeeb2c4762ad77a77f5fd27e61dfe75",
+    "mtime": 1796349063.903482,
+    "seen": 1796349109.913803,
+    "ast_hash": "8b1684fa244f42c554b44b28faaa6a78",
     "semantic_hash": ""
   },
   "apps/mobile-client/src/elections/scrutineer-manager.tsx": {
@@ -2820,9 +2820,9 @@
     "semantic_hash": ""
   },
   "apps/web-admin/lib/server/election-candidates.ts": {
-    "mtime": 1796208769.6996658,
-    "seen": 1796244356.066211,
-    "ast_hash": "bff781d58f413d307bd37f0907537e4f",
+    "mtime": 1796348158.5691543,
+    "seen": 1796348264.582519,
+    "ast_hash": "90e165c41c234e04f08298fdee829cf7",
     "semantic_hash": ""
   },
   "apps/web-admin/lib/server/election-scrutineers.ts": {
@@ -3180,9 +3180,9 @@
     "semantic_hash": ""
   },
   "docs/public-elections.md": {
-    "mtime": 1796344666.8061187,
-    "seen": 1796344670.488383,
-    "ast_hash": "88f9ab99c6f668df182ab60699803b4f",
+    "mtime": 1796348840.6883667,
+    "seen": 1796348842.6020858,
+    "ast_hash": "1ee0e1c1715fc46ee19415cc645fd9a8",
     "semantic_hash": ""
   },
   "apps/web-admin/lib/server/public-election/development-pin.ts": {
@@ -3822,8 +3822,8 @@
     "semantic_hash": ""
   },
   "apps/mobile-client/src/elections/hooks/orchestration/use-election-page.ts": {
-    "mtime": 1796181825.6821556,
-    "seen": 1796186933.8462331,
+    "mtime": 1796347228.9754481,
+    "seen": 1796348264.573458,
     "ast_hash": "1e4283eb9cd9a62f06f85a0495edaaad",
     "semantic_hash": ""
   },
@@ -4068,15 +4068,15 @@
     "semantic_hash": ""
   },
   "apps/mobile-client/src/elections/components/candidate-manager/candidate-row.tsx": {
-    "mtime": 1796245262.0536213,
-    "seen": 1796245285.890934,
-    "ast_hash": "0955080b34d5ddd6c16cad5205265db9",
+    "mtime": 1796349063.3936815,
+    "seen": 1796349109.91434,
+    "ast_hash": "2db738753f6b469e7211dd5200658068",
     "semantic_hash": ""
   },
   "apps/mobile-client/src/elections/components/candidate-manager/candidate-table.tsx": {
-    "mtime": 1796245442.9847767,
-    "seen": 1796245451.677221,
-    "ast_hash": "dbe83a1a9bff6cb5070aa68ed78294cc",
+    "mtime": 1796349063.8651028,
+    "seen": 1796349109.91434,
+    "ast_hash": "616c31013720e7c498bcbb8359887c08",
     "semantic_hash": ""
   },
   "apps/mobile-client/src/elections/components/candidate-manager/candidate-toolbar.tsx": {
@@ -4155,6 +4155,18 @@
     "mtime": 1796251459.88931,
     "seen": 1796251510.7926369,
     "ast_hash": "8260ee83c1b805720f29d149b90d5cb0",
+    "semantic_hash": ""
+  },
+  "apps/mobile-client/src/elections/components/candidate-manager/candidate-order.ts": {
+    "mtime": 1796349106.1192627,
+    "seen": 1796349109.914338,
+    "ast_hash": "b55c72bc1b3fc0ca618ad37b97813834",
+    "semantic_hash": ""
+  },
+  "apps/mobile-client/src/elections/components/candidate-manager/use-candidate-reordering.ts": {
+    "mtime": 1796349121.8869002,
+    "seen": 1796349128.639631,
+    "ast_hash": "22d691ae71a74cdae2542c01dea058ae",
     "semantic_hash": ""
   },
   "package-lock.json": {

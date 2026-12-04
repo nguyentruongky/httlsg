@@ -1,5 +1,7 @@
 import { Button, Input } from "@org/ui";
 import type { Row } from "./types";
+import type { HTMLAttributes } from "react";
+import type { CandidateDropPosition } from "./candidate-order";
 
 interface CandidateRowProps {
   row: Row;
@@ -9,6 +11,9 @@ interface CandidateRowProps {
   columns: string[];
   onUpdate: (key: string, patch: Partial<Row>) => void;
   onRemove: (row: Row) => void;
+  reorderRow: HTMLAttributes<HTMLTableRowElement>;
+  dragging: boolean;
+  dropPosition?: CandidateDropPosition;
 }
 
 export function CandidateRow({
@@ -19,9 +24,17 @@ export function CandidateRow({
   columns,
   onUpdate,
   onRemove,
+  reorderRow,
+  dragging,
+  dropPosition,
 }: CandidateRowProps) {
   return (
-    <tr key={row.key} className="even:bg-muted/30">
+    <tr
+      {...reorderRow}
+      data-candidate-key={row.key}
+      aria-label={`${row.full_name || "Ứng viên mới"}, vị trí ${index + 1}. Kéo để sắp xếp hoặc dùng phím mũi tên lên/xuống.`}
+      className={`${dragging ? "select-none cursor-grabbing opacity-50" : "even:bg-muted/30"} ${!readOnly && !busy ? "cursor-grab" : ""} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${dropPosition === "before" ? "[&>td]:shadow-[inset_0_3px_0_0_var(--primary)]" : dropPosition === "after" ? "[&>td]:shadow-[inset_0_-3px_0_0_var(--primary)]" : ""}`}
+    >
       <td className="border-b border-r px-3 text-muted-foreground">
         {index + 1}
       </td>

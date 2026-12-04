@@ -1,6 +1,8 @@
 import { LoadingView } from "@org/ui";
 import type { Row } from "./types";
 import { CandidateRow } from "./candidate-row";
+import { useCandidateReordering } from "./use-candidate-reordering";
+import type { CandidateDropPosition } from "./candidate-order";
 
 interface CandidateTableProps {
   rows: Row[];
@@ -11,6 +13,11 @@ interface CandidateTableProps {
   columns: string[];
   onUpdate: (key: string, patch: Partial<Row>) => void;
   onRemove: (row: Row) => void;
+  onReorder: (
+    source: string,
+    target: string,
+    position: CandidateDropPosition,
+  ) => void;
 }
 
 export function CandidateTable({
@@ -22,7 +29,13 @@ export function CandidateTable({
   columns,
   onUpdate,
   onRemove,
+  onReorder,
 }: CandidateTableProps) {
+  const { activeKey, drop, announcement, rowProps } = useCandidateReordering({
+    keys: shown.map((row) => row.key),
+    disabled: readOnly || busy || loading,
+    onReorder,
+  });
   const colSpan = 4 + columns.length;
   return (
     <div
@@ -31,6 +44,9 @@ export function CandidateTable({
       aria-label="Danh sách ứng viên"
       tabIndex={0}
     >
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
       <table className="w-full min-w-160 border-collapse text-left text-sm">
         <thead className="sm:sticky sm:top-0 z-10 bg-muted">
           <tr>
@@ -71,6 +87,9 @@ export function CandidateTable({
                 columns={columns}
                 onUpdate={onUpdate}
                 onRemove={onRemove}
+                reorderRow={rowProps(row.key)}
+                dragging={activeKey === row.key}
+                dropPosition={drop?.key === row.key ? drop.position : undefined}
               />
             ))
           )}

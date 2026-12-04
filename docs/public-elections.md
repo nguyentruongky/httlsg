@@ -396,7 +396,13 @@ capacity results predate this change and do not validate its runtime behavior.
 Migration **071** (`071_election_external_audit.sql`) creates a durable outbox and
 transactional database triggers. Apply it with election writes paused, before deploying the updated API and
 mobile client together. It takes capture barriers for a consistent backfill and
-aborts if it cannot acquire them within five seconds. It has not been applied or deployed by this change.
+aborts if it cannot acquire them within five seconds.
+Migration 071 was applied in production on 4 December 2026 after a fresh encrypted
+backup and with no open election rounds. Existing election, candidate, ballot,
+admission, OTP-attempt and action-log fingerprints were preserved. Ten historical
+ballot/cancellation snapshots were backfilled; all six capture triggers and runtime
+permissions were confirmed. Both local and production have all migrations through
+072. This database rollout did not deploy application code.
 The migration backfills existing online/paper ballots and cancellations as
 **historical snapshots**. Those copies were not independently witnessed when
 originally submitted. Existing OTP/access history is not backfilled.

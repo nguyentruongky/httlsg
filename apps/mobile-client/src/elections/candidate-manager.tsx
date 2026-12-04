@@ -18,7 +18,10 @@ import { Button, Dialog, useToast } from "@org/ui";
 import { MemberFilters, type MemberFiltersValue } from "../member-filters";
 import { CandidateToolbar } from "./components/candidate-manager/candidate-toolbar";
 import { CandidateTable } from "./components/candidate-manager/candidate-table";
-import { CandidateRow } from "./components/candidate-manager/candidate-row";
+import {
+  reorderCandidateRows,
+  type CandidateDropPosition,
+} from "./components/candidate-manager/candidate-order";
 import { CandidateAddDialog } from "./components/candidate-manager/candidate-add-dialog";
 import { CandidateFilterList } from "./components/candidate-manager/candidate-filter-list";
 import { CandidateEmptyState } from "./components/candidate-manager/candidate-empty-state";
@@ -248,6 +251,18 @@ export const CandidateManager = forwardRef<
   const shown = rows.slice(0, displayCount);
   const onUpdate = (key: string, patch: Partial<Row>) => {
     setRows((old) => old.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+    setDirty(true);
+    setError("");
+  };
+  const onReorder = (
+    source: string,
+    target: string,
+    position: CandidateDropPosition,
+  ) => {
+    if (readOnly || busy || loading || source === target) return;
+    setRows((current) =>
+      reorderCandidateRows(current, source, target, position),
+    );
     setDirty(true);
     setError("");
   };
@@ -534,7 +549,17 @@ export const CandidateManager = forwardRef<
             columns={columns}
             onUpdate={onUpdate}
             onRemove={onRemove}
+            onReorder={onReorder}
           />
+        )}
+        {!filterMode && shown.length < rows.length && (
+          <Button
+            variant="outline"
+            disabled={busy || loading}
+            onClick={() => setDisplayCount((count) => count + pageSize)}
+          >
+            Xem thêm ứng viên ({shown.length}/{rows.length})
+          </Button>
         )}
       </div>
       <CandidateAddDialog

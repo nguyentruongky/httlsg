@@ -13,7 +13,7 @@ const rowSchema = z.object({
 export async function candidateSnapshot(db: DB, electionId: number) {
   const existing = (
     await db.query(
-      "SELECT * FROM church.election_nominees WHERE election_id=$1 ORDER BY candidate_no",
+      "SELECT * FROM church.election_nominees WHERE election_id=$1 ORDER BY sort_order,candidate_no",
       [electionId],
     )
   ).rows;
@@ -146,10 +146,10 @@ export async function saveCandidateList(
     [election.id],
   );
   let next = election.next_candidate_no;
-  for (const row of rows) {
+  for (const [sortOrder, row] of rows.entries()) {
     if (row.candidate_no !== null)
       await db.query(
-        "UPDATE church.election_nominees SET full_name=$3,name_search=$4,member_id=$5,extra=$6,included=$7,retired=false WHERE election_id=$1 AND candidate_no=$2",
+        "UPDATE church.election_nominees SET full_name=$3,name_search=$4,member_id=$5,extra=$6,included=$7,sort_order=$8,retired=false WHERE election_id=$1 AND candidate_no=$2",
         [
           election.id,
           row.candidate_no,
@@ -158,11 +158,12 @@ export async function saveCandidateList(
           row.member_id,
           JSON.stringify(row.extra),
           row.included,
+          sortOrder,
         ],
       );
     else
       await db.query(
-        "INSERT INTO church.election_nominees(election_id,candidate_no,full_name,name_search,member_id,extra,included) VALUES($1,$2,$3,$4,$5,$6,$7)",
+        "INSERT INTO church.election_nominees(election_id,candidate_no,full_name,name_search,member_id,extra,included,sort_order) VALUES($1,$2,$3,$4,$5,$6,$7,$8)",
         [
           election.id,
           next++,
@@ -171,6 +172,7 @@ export async function saveCandidateList(
           row.member_id,
           JSON.stringify(row.extra),
           row.included,
+          sortOrder,
         ],
       );
   }

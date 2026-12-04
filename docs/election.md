@@ -30,6 +30,37 @@ The admin results view has five cards: manually counted ballots, submitted ballo
 
 ## Run an election
 
+The **Ứng viên** list supports dragging the row itself, without a separate
+handle. Mouse dragging starts after a small movement; on touch, hold a row for
+300 ms before dragging so ordinary swipes can still scroll. Name fields remain
+editable, and action buttons do not start dragging. Focus a row and use Up/Down,
+Home or End to reorder with a keyboard; Escape cancels a drag. A horizontal line
+above or below the hovered row marks the exact insertion position, and dragging
+near the scroll area's edge scrolls the list. **Xem thêm ứng viên** exposes rows
+beyond the first 50. Existing saved lists autosave ordering after three seconds;
+the first draft still requires **Lưu danh sách**. Failed saves retain the draft
+for retry, and concurrent changes are rejected using the existing revision.
+Reordering is disabled while saving and after any round has opened.
+
+Apply migration **072** (`072_election_candidate_order.sql`) before deploying
+the updated API. It adds `election_nominees.sort_order` for the administration
+list; candidate numbers, ballot order and ballot IDs remain unchanged. Existing
+rows retain candidate-number order until reordered. The server derives positions
+from the submitted list, saves them in the existing transaction and audit flow,
+and returns the authoritative ordered list. Migration 072 was applied locally
+and in production on 4 December 2026 after encrypted backups. Existing nominee
+fingerprints were preserved (76 local, 57 production); the column, nonnegative
+constraint and runtime read/write permissions were confirmed. The migration also
+restores the candidate-table SELECT/INSERT/UPDATE grants from migration 047 for
+restored databases that omitted ACLs. Production migration 071 was subsequently
+applied on the same day; local and production now have every migration through 072.
+
+The ordering rule is in `components/candidate-manager/candidate-order.ts`;
+`components/candidate-manager/use-candidate-reordering.ts` owns pointer capture,
+touch dragging, edge scrolling, cancellation and keyboard interaction. The table
+and row remain presentation components; the manager owns the editable draft and
+its existing save workflow.
+
 1. An administrator creates a named election, with an optional description. Use its numeric election ID to identify it.
 2. In **Ứng viên**, click **Nhập từ Excel**. The application reads the `Candidates` worksheet or the first worksheet, accepting `Họ và tên`, `Họ tên`, `Tên ứng viên`, or `full_name` as the name column. Import loads an editable, paginated worksheet on screen; it does not write to the database.
 3. Review every row. Edit names and additional columns, tick **Tham gia** for Round 1, use **Thêm ứng viên** for manual entries, and **Xóa** to remove a row. New candidate numbers are allocated only when saved; existing numbers remain permanent. If an imported number is unknown, choose **Tạo số tự động** for that row. Extra workbook columns are preserved. Unknown member links and duplicate normalized names are reported for review.
