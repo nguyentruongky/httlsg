@@ -9,9 +9,33 @@ was not registered, leaving `client_ip` absent and causing PostgreSQL `42703`
 `inet` column and index, including when version 066 is already recorded or the
 IP schema was previously applied by hand. It preserves existing join records.
 
-Voters enter at `/bau-cu`, without a staff account, using an exact six-digit OTP. QR scanning and QR invite links are currently disabled; the join API accepts only OTP credentials. Old QR links show a prompt to enter an OTP instead. `/bau-cu/:sessionId` restores an existing browser admission after refresh; knowing that URL alone does not grant access.
+Voters enter at `/bau-cu`, without a staff account, using an eight-letter uppercase OTP (A–Z). QR scanning and QR invite links are currently disabled; the join API accepts only OTP credentials. Old QR links show a prompt to enter an OTP instead. `/bau-cu/:sessionId` restores an existing browser admission after refresh; knowing that URL alone does not grant access.
 
-Each OTP is single-use: the first successful join atomically claims it for one browser. Another browser receives `OTP_ALREADY_USED`; retries from the original browser recover its existing admission. Saving new session credentials resets consumption. In `NODE_ENV=development`, `123456` resolves the enabled public session even if its stored PIN was generated before this default existed. If several sessions are enabled, set `PUBLIC_ELECTION_DEV_ID` to the intended election ID. An administrator must configure and enable a public session with its actual location first; missing configuration produces an explicit setup error. Election status, location verification, and single-use checks still apply. Production never accepts this development shortcut and always generates random PINs. Migration 056 retires previously shared credentials with existing admissions until an organizer generates fresh ones; it preserves existing admissions and ballots.
+Each OTP is single-use: the first successful join atomically claims it for one browser. Another browser receives `OTP_ALREADY_USED`; retries from the original browser recover its existing admission. Saving new session credentials resets consumption. In `NODE_ENV=development`, `ABCDEFGH` resolves the enabled public session even if its stored PIN was generated before this default existed. If several sessions are enabled, set `PUBLIC_ELECTION_DEV_ID` to the intended election ID. An administrator must configure and enable a public session with its actual location first; missing configuration produces an explicit setup error. Election status, location verification, and single-use checks still apply. Production never accepts this development shortcut and always generates random PINs. Migration 056 retires previously shared credentials with existing admissions until an organizer generates fresh ones; it preserves existing admissions and ballots.
+
+## Eight-letter OTP format (4 December 2026)
+
+New codes contain exactly eight cryptographically random uppercase letters A–Z.
+Each character uses Node's `crypto.randomInt(26)`; batch generation and session
+credentials share the same generator. The development-only code is `ABCDEFGH`
+and is excluded from random generation in every environment. Input accepts
+lowercase letters by normalizing to uppercase; digits and mixed codes fail the
+shared server schema. Public entry, staff manual verification, QR links and PDF
+cards use the same format. Mobile entry uses a text keyboard and submits only
+when all eight letters are present. The PDF fits the longer code to its frame.
+
+Deploy the API and client together, then generate new OTP batches. Existing
+six-digit codes no longer authorize new joins or staff verification and are
+excluded from the current list and PDF exports. Their encrypted records and
+hashes remain stored for history. Already admitted browser sessions and ballots
+are preserved. No database migration, credential reset or data rewrite is needed;
+this implementation does not generate or distribute new production codes.
+Single-use consumption, browser binding, per-device/network lockout, location
+checks and revision/idempotency rules remain in force.
+
+`packages/core/src/election-otp.ts` owns the shared length, alphabet, schema and
+editable-input formatter. `lib/server/public-election/otp-generator.ts` owns the
+cryptographic generation used by both server issuance paths.
 
 ## Organizer setup
 
@@ -21,9 +45,17 @@ In **Địa điểm**, a saved venue opens in view mode with its coordinates, an
 
 Address autocomplete and reverse lookup use Photon through the admin-only `/api/election-geocoding` proxy. Search waits 300 ms and three characters, restricts results to Vietnam, and biases toward Ho Chi Minh City. Server responses are cached for five minutes (up to 100 searches), concurrent identical searches are shared, and each administrator is limited to 120 lookups per 15 minutes. Set server-only `PHOTON_URL` to use another Photon instance; the default is `https://photon.komoot.io/`, which requires no client key. See [Photon's API and service terms](https://github.com/komoot/photon). Address labels are resolved display data; the existing save API and database continue to store the coordinates, radius, and accuracy settings. The preview embeds Google Maps at the selected coordinates and offers an external Google Maps link. It updates when the selected coordinates change; browsing the embedded map does not modify the location or geofence. Radius validation and location saving continue through the existing form.
 
-After saving the location, use **Danh sách OTP** to generate 1–1,000 additional six-digit codes per batch. Each code independently admits one browser to the same election. Adding a batch preserves previous codes, verification state, and ballots. Repeated generation requests with the same request ID recover the same batch. Code hashes are reserved globally and consumed codes are never recycled into batches.
+After saving the location, use **Danh sách OTP** to generate 1–1,000 additional eight-letter uppercase codes per batch. Each code independently admits one browser to the same election. Adding a batch preserves previous codes, verification state, and ballots. Repeated generation requests with the same request ID recover the same batch. Code hashes are reserved globally and consumed codes are never recycled into batches.
 
-The OTP tab uses a short quantity input beside **Tạo danh sách mã OTP**, with refresh beside the used-code count. Cards show the election name, six-digit code, usage instructions, and used/unused status. **Tải danh sách mã** downloads all generated codes as an A4 PDF with eight cards per page; leading zeros are preserved. **Xem trước khi in** opens that exact PDF with print and download actions. Browsers without an embedded PDF viewer can open the same file in a separate window. The list remains downloadable after leaving and reopening Cài đặt. Codes are stored encrypted with AES-256-GCM using `SESSION_SECRET`, alongside HMAC hashes for lookup; retain the original secret to decrypt historical downloads. Code values are never written to audit logs. Only election administrators can list, generate, or download them.
+The OTP tab uses a short quantity input beside **Tạo danh sách mã OTP**, with refresh beside the used-code count. Cards show the election name, eight-letter code, usage instructions, and used/unused status. **Tải danh sách mã** downloads all generated codes as an A4 PDF with eight cards per page; the eight letters are preserved exactly. **Xem trước khi in** opens that exact PDF with print and download actions. Browsers without an embedded PDF viewer can open the same file in a separate window. The list remains downloadable after leaving and reopening Cài đặt. Codes are stored encrypted with AES-256-GCM using `SESSION_SECRET`, alongside HMAC hashes for lookup; retain the original secret to decrypt historical downloads. Code values are never written to audit logs. Only election administrators can list, generate, or download them.
+
+PDF cards fit the QR image and OTP side by side inside each frame, sizing the
+code to the available width and height. Printed OTPs use at most 20 pt text with
+tighter letter spacing and extra width clearance to keep all eight letters on
+one line. Instructions have reserved space below,
+with “Mỗi mã chỉ dùng một lần.” on a new line. Printed cards omit the sequence
+number and used/unused footer. Long election titles are truncated within their area.
+The **Log sự kiện** filter chips remain on one horizontally scrollable row.
 
 PDF cards keep each generated QR image with its OTP to avoid URL cache mismatches
 causing export failures (HTTP 503). QR images use `/bau-cu?code=...` on `APP_ORIGIN`,
@@ -64,6 +96,23 @@ Migration 055 adds `election_public_sessions`, `election_public_admissions`, and
 Public ballots retain separate immutable storage, but the main election totals, candidate vote counts, percentages, rankings, and admin Excel export combine online and paper ballots exactly once. A shared normalized query classifies empty online ballots as blank ballots using the existing paper rules. The total card shows the paper/online breakdown. The admin results page includes the combined ticket grid with **Trực tuyến** / **Phiếu giấy** badges. Online ballots expose no voter identity or browser credentials. Admins can use **Hủy phiếu** for either source, with a required reason. Online cancellation uses `POST /api/tickets/online/:voteId/void` and stores an append-only decision in `election_public_vote_voids`, preserving the original immutable vote. Cancellation and its `ticket_voided` audit event commit in the same transaction; duplicate cancellation is rejected. Cancelled ballots remain visible as **Đã hủy** with their reason and stay in received/submission totals, but contribute no candidate votes or valid-ballot percentage denominator. The log records the actor, ticket ID, source, time, and reason. Personal scrutineer lists and team exports remain scoped to their paper ballots. Existing paper ballots, teams, membership order, and staff workflows are preserved.
 
 ## Location and integrity
+
+When location permission is denied, public entry shows **Cách bật quyền vị trí**
+with separate iPhone/Safari and Android/Chrome steps, official support links and
+guidance for opening the page outside messaging apps. **Đã bật vị trí, thử lại**
+retries with the entered OTP after the user changes permissions; focusing the
+input does not erase the code for this error. The same help appears on the
+connection eligibility screen for `location_denied`. The website does not change
+system permissions itself. Permission denial is recognized from the structured
+Geolocation error cause, without parsing a translated message. This failure occurs
+before the join request, so it does not consume an OTP or increment server-side
+wrong-code attempts. Existing GPS accuracy, location and admission checks still
+apply. `public/location-permission-help.tsx` owns the shared instructions and
+retry presentation; the join hook owns the permission-failure state.
+
+The instructions follow [Apple Location Services](https://support.apple.com/102647),
+[Safari website settings](https://support.apple.com/guide/iphone/browse-the-web-privately-iphb01fc3c85/27/ios)
+and [Chrome location settings](https://support.google.com/chrome/answer/142065?co=GENIE.Platform%3DAndroid).
 
 Location checks are required in every environment, including development. The server validates freshness, accuracy, distance, and geofence boundaries during admission checks and final ballot submission. There is no development bypass or temporary verification override.
 
@@ -382,7 +431,7 @@ The counter stores a hashed IP-derived key, not an OTP or raw GPS position.
 Deploy only behind a trusted proxy that overwrites forwarded client-IP headers.
 Deployment-level bot/firewall protection should supplement these application
 limits; no hosting firewall configuration was changed by this implementation.
-Six-digit codes and rate limits reduce guessing but cannot eliminate distributed
+Eight-letter codes and rate limits reduce guessing but cannot eliminate distributed
 guessing. Browser GPS can be fabricated: this flow prevents ordinary remote
 participation, not deliberate location spoofing. Physical code distribution is
 still part of the presence check.

@@ -44,13 +44,18 @@ export function CandidateToolbar({
 }: CandidateToolbarProps) {
   return (
     <div className="space-y-4" aria-label="Danh sách ứng viên">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex min-w-0 flex-col items-start justify-between gap-3 lg:flex-row">
         <div>
           <h2 className="text-lg font-semibold">Danh sách ứng viên</h2>
           <p className="text-sm text-muted-foreground">{rowCount} ứng viên</p>
         </div>
         {(rowCount > 0 || filterMode) && (
-          <div className="flex flex-wrap gap-2">
+          <div
+            className="flex w-full min-w-0 max-w-full gap-2 overflow-x-auto p-1 [&>button]:shrink-0 [&>button]:whitespace-nowrap lg:w-auto"
+            role="region"
+            aria-label="Thao tác danh sách ứng viên"
+            tabIndex={0}
+          >
             <Button
               variant="outline"
               disabled={readOnly || busy || loading}

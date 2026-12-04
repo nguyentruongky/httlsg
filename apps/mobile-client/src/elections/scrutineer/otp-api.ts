@@ -1,4 +1,4 @@
-import { apiRequest } from "@org/core";
+import { apiRequest, ElectionOtpSchema } from "@org/core";
 
 export function verifyScrutineerOtp(
   roundId: number,
@@ -12,9 +12,12 @@ export function verifyScrutineerOtp(
   } catch {
     // Manually entered OTPs are already plain codes.
   }
+  const parsed = ElectionOtpSchema.safeParse(code);
+  if (!parsed.success)
+    throw new Error(parsed.error.issues[0]?.message ?? "Mã OTP không hợp lệ.");
   return apiRequest<{ code: string }>(`/api/rounds/${roundId}/verify-otp`, {
     method: "POST",
-    body: JSON.stringify({ code }),
+    body: JSON.stringify({ code: parsed.data }),
     signal,
   });
 }

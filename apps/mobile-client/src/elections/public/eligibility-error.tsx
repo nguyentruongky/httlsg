@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useRef } from "react";
 import { Button } from "@org/ui";
+import { LocationPermissionHelp } from "./location-permission-help";
 import { ChevronLeft, Gauge, MapPin } from "lucide-react";
 import type { PublicElectionSession, PublicConnectionReason } from "@org/core";
 import type { z } from "zod";
@@ -182,6 +183,11 @@ export function ElectionEligibilityError({
             ? descriptions[reason]
             : "Chưa xác nhận được điều kiện tham gia. Vui lòng quay về và thử lại."}
         </SingleLineText>
+        {reason === "location_denied" && (
+          <div className="mt-5 w-full">
+            <LocationPermissionHelp />
+          </div>
+        )}
         {locationError &&
           (distanceMeters != null || accuracyMeters != null) && (
             <dl className="mt-7 w-full space-y-4 rounded-2xl bg-[#fff3f5] px-5 py-5 sm:px-7">

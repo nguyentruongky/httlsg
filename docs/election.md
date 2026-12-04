@@ -30,6 +30,9 @@ The admin results view has five cards: manually counted ballots, submitted ballo
 
 ## Run an election
 
+The actions above the candidate list stay on one horizontally scrollable row,
+including **Thêm ứng viên**, **Nhập từ Excel** and **Lọc thành viên**.
+
 The **Ứng viên** list supports dragging the row itself, without a separate
 handle. Mouse dragging starts after a small movement; on touch, hold a row for
 300 ms before dragging so ordinary swipes can still scroll. Name fields remain
@@ -37,7 +40,11 @@ editable, and action buttons do not start dragging. Focus a row and use Up/Down,
 Home or End to reorder with a keyboard; Escape cancels a drag. A horizontal line
 above or below the hovered row marks the exact insertion position, and dragging
 near the scroll area's edge scrolls the list. **Xem thêm ứng viên** exposes rows
-beyond the first 50. Existing saved lists autosave ordering after three seconds;
+beyond the first 50. Existing saved lists autosave ordering after ten seconds
+without changes. Starting a row gesture immediately cancels the scheduled save;
+no autosave starts while the candidate is being moved. Dropping or cancelling the
+gesture restarts the debounce for any unsaved changes. Other edits retain their
+three-second debounce unless the draft also contains an unsaved reorder;
 the first draft still requires **Lưu danh sách**. Failed saves retain the draft
 for retry, and concurrent changes are rejected using the existing revision.
 Reordering is disabled while saving and after any round has opened.
@@ -463,12 +470,12 @@ or manual application tests were run.
 On `/client/elections/:electionId`, both QR scans and the **Nhập mã OTP** dialog
 verify the code through `POST /api/rounds/:roundId/verify-otp` with `{code}`.
 The server requires election access, assignment (or election administrator access),
-and an active manual checking phase. It checks the six-digit code against only
+and an active manual checking phase. It checks the eight-letter uppercase code against only
 the current election's generated OTP list, without returning that list. Unknown
 codes return `OTP_INVALID`; codes with a consumption timestamp or browser binding
 return `OTP_ALREADY_USED`. The dialog keeps the input visible on failure and
-advances only after successful verification. Entering, pasting, or autofilling six
-digits automatically starts verification; a failed attempt keeps its error visible
+advances only after successful verification. Entering, pasting, or autofilling eight
+letters automatically starts verification; a failed attempt keeps its error visible
 until the input changes or the operator retries. Verification requires a connection
 and does not reserve or consume the OTP; ticket saving and public admission retain
 their existing behavior.

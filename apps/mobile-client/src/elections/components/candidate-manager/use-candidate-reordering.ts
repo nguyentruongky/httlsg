@@ -52,9 +52,11 @@ export function useCandidateReordering({
   keys,
   disabled,
   onReorder,
+  onReorderingChange,
 }: {
   keys: string[];
   disabled: boolean;
+  onReorderingChange: (moving: boolean) => void;
   onReorder: (
     source: string,
     target: string,
@@ -62,6 +64,8 @@ export function useCandidateReordering({
   ) => void;
 }) {
   const drag = useRef<Drag | null>(null);
+  const notifyReordering = useRef(onReorderingChange);
+  notifyReordering.current = onReorderingChange;
   const currentKeys = useRef(keys);
   currentKeys.current = keys;
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -76,6 +80,7 @@ export function useCandidateReordering({
     holdTimer.current = null;
     const current = drag.current;
     drag.current = null;
+    if (current) notifyReordering.current(false);
     if (current?.row.hasPointerCapture(current.pointerId))
       current.row.releasePointerCapture(current.pointerId);
     setActiveKey(null);
@@ -108,6 +113,7 @@ export function useCandidateReordering({
       if (clickTimer.current) clearTimeout(clickTimer.current);
       const current = drag.current;
       drag.current = null;
+      if (current) notifyReordering.current(false);
       if (current?.row.hasPointerCapture(current.pointerId))
         current.row.releasePointerCapture(current.pointerId);
     };
@@ -189,6 +195,7 @@ export function useCandidateReordering({
         touch,
         active: false,
       };
+      notifyReordering.current(true);
       if (touch) holdTimer.current = setTimeout(activate, 300);
     },
     onPointerMoveCapture: (event) => {
@@ -236,7 +243,8 @@ export function useCandidateReordering({
     },
     onPointerCancel: cancel,
     onLostPointerCapture: (event) => {
-      if (event.target === event.currentTarget && drag.current?.active) cancel();
+      if (event.target === event.currentTarget && drag.current?.active)
+        cancel();
     },
     onPointerLeave: () => {
       if (drag.current && !drag.current.active) cancel();

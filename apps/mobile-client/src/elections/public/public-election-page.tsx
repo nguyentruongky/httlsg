@@ -139,6 +139,7 @@ export function PublicElectionPage() {
             onJoin={election.join}
             initialPin={election.initialPin}
             error={election.error}
+            locationDenied={election.locationDenied}
             deviceLocked={election.deviceLocked}
             lockExpiresAt={election.lockExpiresAt}
           />

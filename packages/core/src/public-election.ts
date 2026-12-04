@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ElectionOtpSchema } from "./election-otp";
 import { electionSearch, MAX_ELECTION_SELECTIONS } from "./elections";
 
 // Temporarily disabled polling - set to 24 hours to effectively disable
@@ -47,7 +48,7 @@ export const PublicLocationInput = PublicPositionInput.extend({
 });
 export const PublicJoinInput = z
   .object({
-    pin: z.string().regex(/^\d{6}$/, "Nhập đủ 6 chữ số OTP."),
+    pin: ElectionOtpSchema,
     location: PublicPositionInput,
   })
   .strict();

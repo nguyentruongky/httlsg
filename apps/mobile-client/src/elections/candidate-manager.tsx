@@ -55,6 +55,18 @@ export const CandidateManager = forwardRef<
   );
   const [locked, setLocked] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [reorderPending, setReorderPending] = useState(false);
+  const [reordering, setReordering] = useState(false);
+  const reorderingRef = useRef(false);
+  const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onReorderingChange = useCallback((moving: boolean) => {
+    reorderingRef.current = moving;
+    if (moving && autoSaveTimer.current) {
+      clearTimeout(autoSaveTimer.current);
+      autoSaveTimer.current = null;
+    }
+    setReordering(moving);
+  }, []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [warnings, setWarnings] = useState<string[]>([]);
@@ -115,6 +127,7 @@ export const CandidateManager = forwardRef<
       setRevision(data.revision);
       setLocked(data.locked);
       setDirty(false);
+      setReorderPending(false);
       setFilename("");
       setFileHash(undefined);
       setWarnings([]);
@@ -263,6 +276,7 @@ export const CandidateManager = forwardRef<
     setRows((current) =>
       reorderCandidateRows(current, source, target, position),
     );
+    setReorderPending(true);
     setDirty(true);
     setError("");
   };
@@ -383,6 +397,7 @@ export const CandidateManager = forwardRef<
         setRevision(result.revision);
         setLocked(result.locked);
         setDirty(false);
+        setReorderPending(false);
         setWarnings(result.warnings);
         setFilename("");
         setFileHash(undefined);
@@ -411,12 +426,39 @@ export const CandidateManager = forwardRef<
   );
   const autoSave = persistedNumbers.size > 0;
   useEffect(() => {
-    if (!autoSave || !dirty || busy || loading || readOnly || error) return;
-    const timer = setTimeout(() => {
-      void save(true);
-    }, 3000);
-    return () => clearTimeout(timer);
-  }, [autoSave, dirty, busy, loading, readOnly, error, save]);
+    if (
+      !autoSave ||
+      !dirty ||
+      busy ||
+      loading ||
+      readOnly ||
+      error ||
+      reordering
+    )
+      return;
+    const timer = setTimeout(
+      () => {
+        autoSaveTimer.current = null;
+        if (!reorderingRef.current) void save(true);
+      },
+      reorderPending ? 10000 : 3000,
+    );
+    autoSaveTimer.current = timer;
+    return () => {
+      clearTimeout(timer);
+      if (autoSaveTimer.current === timer) autoSaveTimer.current = null;
+    };
+  }, [
+    autoSave,
+    dirty,
+    busy,
+    loading,
+    readOnly,
+    error,
+    reordering,
+    reorderPending,
+    save,
+  ]);
   const onRemove = (row: Row) => {
     setRows((old) => old.filter((r) => r.key !== row.key));
     setDirty(true);
@@ -464,7 +506,13 @@ export const CandidateManager = forwardRef<
         />
         {autoSave && dirty && !error && (
           <p role="status" className="text-sm text-muted-foreground">
-            {busy ? "Đang lưu…" : "Thay đổi sẽ được lưu tự động."}
+            {busy
+              ? "Đang lưu…"
+              : reordering
+                ? "Tạm dừng lưu khi đang sắp xếp."
+                : reorderPending
+                  ? "Thứ tự sẽ được lưu tự động sau 10 giây."
+                  : "Thay đổi sẽ được lưu tự động."}
           </p>
         )}
         {error && (
@@ -550,6 +598,7 @@ export const CandidateManager = forwardRef<
             onUpdate={onUpdate}
             onRemove={onRemove}
             onReorder={onReorder}
+            onReorderingChange={onReorderingChange}
           />
         )}
         {!filterMode && shown.length < rows.length && (

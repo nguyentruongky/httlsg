@@ -13,6 +13,7 @@ interface CandidateTableProps {
   columns: string[];
   onUpdate: (key: string, patch: Partial<Row>) => void;
   onRemove: (row: Row) => void;
+  onReorderingChange: (moving: boolean) => void;
   onReorder: (
     source: string,
     target: string,
@@ -30,11 +31,13 @@ export function CandidateTable({
   onUpdate,
   onRemove,
   onReorder,
+  onReorderingChange,
 }: CandidateTableProps) {
   const { activeKey, drop, announcement, rowProps } = useCandidateReordering({
     keys: shown.map((row) => row.key),
     disabled: readOnly || busy || loading,
     onReorder,
+    onReorderingChange,
   });
   const colSpan = 4 + columns.length;
   return (

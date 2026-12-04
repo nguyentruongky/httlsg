@@ -55,8 +55,10 @@ export function ElectionAudit({
       />
       <section className="overflow-hidden rounded-xl border-2 border-[#cfd2c9] bg-white">
         <div
-          className="flex flex-wrap gap-2 border-b border-[#e6e4dd] p-3"
+          className="flex min-w-0 max-w-full gap-2 overflow-x-auto border-b border-[#e6e4dd] p-3"
+          role="region"
           aria-label="Loại nhật ký"
+          tabIndex={0}
         >
           {AUDIT_FILTERS.map(([value, label]) => (
             <button
@@ -64,7 +66,7 @@ export function ElectionAudit({
               type="button"
               aria-pressed={filter === value}
               onClick={() => setFilter(value)}
-              className={`min-h-11 rounded-full border px-4 text-sm font-semibold ${filter === value ? "border-[#215e3d] bg-[#215e3d] text-white" : "border-stone-200 text-stone-600 hover:bg-stone-100"}`}
+              className={`min-h-11 shrink-0 whitespace-nowrap rounded-full border px-4 text-sm font-semibold ${filter === value ? "border-[#215e3d] bg-[#215e3d] text-white" : "border-stone-200 text-stone-600 hover:bg-stone-100"}`}
             >
               {label}
             </button>

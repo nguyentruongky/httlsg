@@ -1,12 +1,19 @@
 import { useState, useEffect, useRef } from "react";
 import { Input } from "@org/ui";
-import type { PublicElectionJoin } from "@org/core";
+import { LocationPermissionHelp } from "./location-permission-help";
+import {
+  ELECTION_OTP_LENGTH,
+  ELECTION_OTP_PATTERN,
+  formatElectionOtpInput,
+  type PublicElectionJoin,
+} from "@org/core";
 export function PublicJoinCard({
   busy,
   onJoin,
   silent = false,
   initialPin = "",
   error = "",
+  locationDenied = false,
   deviceLocked = false,
   lockExpiresAt = null,
 }: {
@@ -15,6 +22,7 @@ export function PublicJoinCard({
   silent?: boolean;
   initialPin?: string;
   error?: string;
+  locationDenied?: boolean;
   deviceLocked?: boolean;
   lockExpiresAt?: number | null;
 }) {
@@ -37,7 +45,7 @@ export function PublicJoinCard({
   useEffect(() => {
     if (
       initialPin &&
-      initialPin.length === 6 &&
+      ELECTION_OTP_PATTERN.test(initialPin) &&
       !busy &&
       !localDeviceLocked &&
       !joinAttemptedRef.current
@@ -48,11 +56,11 @@ export function PublicJoinCard({
   }, [initialPin, busy, onJoin, localDeviceLocked]);
   const changePin = (value: string) => {
     if (busy || localDeviceLocked) return;
-    const digits = value.replace(/\D/g, "").slice(0, 6);
-    setPin(digits);
-    if (digits.length === 6) {
+    const code = formatElectionOtpInput(value);
+    setPin(code);
+    if (ELECTION_OTP_PATTERN.test(code)) {
       joinAttemptedRef.current = true;
-      void onJoin({ pin: digits });
+      void onJoin({ pin: code });
     }
   };
   const formatTime = (seconds: number) => {
@@ -68,7 +76,7 @@ export function PublicJoinCard({
       <div>
         <h1 className="text-2xl font-bold">Tham gia bầu cử</h1>
         <p className="mt-2 text-sm leading-relaxed text-[#777368]">
-          Nhập mã OTP gồm 6 chữ số do Ban kiểm phiếu cung cấp.
+          Nhập mã OTP gồm 8 chữ cái in hoa (A–Z) do Ban kiểm phiếu cung cấp.
         </p>
       </div>
       {localDeviceLocked && (
@@ -85,22 +93,25 @@ export function PublicJoinCard({
         </div>
       )}
       <label className="block space-y-2">
-        <span className="text-sm font-medium">Mã OTP 6 chữ số</span>
+        <span className="text-sm font-medium">Mã OTP 8 chữ cái</span>
         <Input
           value={pin}
           onChange={(event) => changePin(event.target.value)}
           onFocus={() => {
-            if (error && pin) setPin("");
+            if (error && pin && !locationDenied) setPin("");
           }}
           disabled={busy || localDeviceLocked}
-          inputMode="numeric"
+          inputMode="text"
+          autoCapitalize="characters"
+          autoCorrect="off"
+          spellCheck={false}
           autoComplete="one-time-code"
-          pattern="[0-9]{6}"
-          maxLength={6}
-          aria-label="Mã OTP 6 chữ số"
+          pattern="[A-Z]{8}"
+          maxLength={ELECTION_OTP_LENGTH}
+          aria-label="Mã OTP 8 chữ cái"
           aria-describedby="public-pin-help"
-          placeholder="000000"
-          className="h-16 rounded-xl border-[#d7dfd4] bg-[#f8f7f3] text-center font-mono text-3xl tracking-[.35em] shadow-none mt-2"
+          placeholder="ABCDEFGH"
+          className="h-16 rounded-xl border-[#d7dfd4] bg-[#f8f7f3] text-center font-mono text-2xl tracking-[.12em] shadow-none mt-2 sm:text-3xl"
         />
       </label>
       {error && !localDeviceLocked && (
@@ -111,6 +122,12 @@ export function PublicJoinCard({
         >
           {error}
         </p>
+      )}
+      {locationDenied && !localDeviceLocked && (
+        <LocationPermissionHelp
+          disabled={busy || !ELECTION_OTP_PATTERN.test(pin)}
+          onRetry={() => void onJoin({ pin })}
+        />
       )}
       {!error && !localDeviceLocked && (
         <p

@@ -126,7 +126,8 @@ export function PublicOtpManager({ electionId }: { electionId: number }) {
       <div>
         <h3 className="text-lg font-semibold">Danh sách mã OTP</h3>
         <p className="mt-1 text-sm leading-relaxed text-[#5e5c55]">
-          Mỗi người nhận một mã riêng để tham gia bầu cử trực tuyến.
+          Mỗi người nhận một mã riêng gồm 8 chữ cái in hoa (A–Z) để tham gia
+          bầu cử trực tuyến.
         </p>
       </div>
       {error && (

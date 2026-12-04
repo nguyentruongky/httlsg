@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { canCheckElection, type AuthUser } from "@org/core";
+import { canCheckElection, ElectionOtpSchema, type AuthUser } from "@org/core";
 import type { DB } from "./db";
 import { getRound } from "./elections";
 import { HttpError } from "./http";
@@ -7,10 +7,7 @@ import { publicCredentialHash } from "./public-election/credentials";
 
 const VerifyOtpInput = z
   .object({
-    code: z
-      .string()
-      .trim()
-      .regex(/^\d{6}$/),
+    code: ElectionOtpSchema,
   })
   .strict();
 
@@ -30,7 +27,7 @@ export async function verifyScrutineerOtp(
   if (!parsed.success)
     throw new HttpError(
       400,
-      "Mã OTP không hợp lệ. Vui lòng nhập mã gồm 6 chữ số.",
+      "Mã OTP không hợp lệ. Vui lòng nhập mã gồm 8 chữ cái (A–Z).",
       "OTP_INVALID",
     );
   const { code } = parsed.data;

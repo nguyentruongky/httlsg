@@ -9,6 +9,7 @@ import {
 import type { z } from "zod";
 import { publicElectionRequest, PublicElectionError } from "./api";
 import { verifyPublicElectionLocation } from "./location-verification";
+import { isElectionLocationDenied } from "./location";
 type Report = Extract<
   z.infer<typeof PublicConnectionInput>,
   { stage: "result" }
@@ -143,8 +144,7 @@ const errorReason = (error: unknown): Report["reason"] => {
     ? "ack_mismatch"
     : error instanceof Error && error.name === "ZodError"
       ? "ack_mismatch"
-      : error instanceof Error &&
-          (error.cause as { code?: number } | undefined)?.code === 1
+      : isElectionLocationDenied(error)
         ? "location_denied"
         : error instanceof Error && error.name === "AbortError"
           ? "aborted"

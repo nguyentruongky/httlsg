@@ -5,6 +5,7 @@ import {
   MAX_ELECTION_SELECTIONS,
   PUBLIC_ELECTION_POLL_MS,
   electionDistanceMeters,
+  formatElectionOtpInput,
   type PublicElectionJoin,
   type PublicElectionSession,
 } from "@org/core";
@@ -13,7 +14,7 @@ import {
   PublicElectionError,
   publicErrorMessage,
 } from "./api";
-import { currentElectionLocation } from "./location";
+import { currentElectionLocation, isElectionLocationDenied } from "./location";
 import { verifyPublicElectionLocation } from "./location-verification";
 import { submitPublicElectionVote } from "./vote-submission";
 import { readPublicDraft, storePublicDraft } from "./draft";
@@ -21,7 +22,7 @@ const initialId = () =>
   /^\/bau-cu\/([a-f0-9-]{36})\/?$/i.exec(window.location.pathname)?.[1] ?? "";
 const initialPin = () => {
   const params = new URLSearchParams(window.location.search);
-  return params.get("code")?.replace(/\D/g, "").slice(0, 6) ?? "";
+  return formatElectionOtpInput(params.get("code") ?? "");
 };
 // Error codes that indicate the user is not eligible to join this election
 const INELIGIBLE_ERROR_CODES = new Set([
@@ -55,6 +56,7 @@ export function usePublicElection() {
   const [tab, setTab] = useState<"candidates" | "selected">("candidates");
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
+  const [locationDenied, setLocationDenied] = useState(false);
   const [networkError, setNetworkError] = useState("");
   const [busy, setBusy] = useState(false);
   const [connectionApproved, setConnectionApproved] = useState(false);
@@ -90,6 +92,7 @@ export function usePublicElection() {
     submissionController.current?.abort();
     setConnectionApproved(false);
     setError("");
+    setLocationDenied(false);
     setNetworkError("");
     setIneligibleError(null);
     setLastFailedPin(null);
@@ -174,6 +177,7 @@ export function usePublicElection() {
       submissionController.current = controller;
       setBusy(true);
       setError("");
+      setLocationDenied(false);
       setIneligibleError(null);
       try {
         const position = await currentElectionLocation();
@@ -210,6 +214,7 @@ export function usePublicElection() {
         if (mounted.current && !controller.signal.aborted) {
           const message = publicErrorMessage(error);
           setError(message);
+          setLocationDenied(isElectionLocationDenied(error));
           const errorCode =
             error instanceof PublicElectionError ? error.code : null;
           const errorData =
@@ -386,6 +391,7 @@ export function usePublicElection() {
     query,
     setQuery,
     error,
+    locationDenied,
     setError,
     networkError,
     busy,

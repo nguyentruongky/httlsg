@@ -1,7 +1,7 @@
 import type { DB } from "../db";
 import { HttpError } from "../http";
 
-export const DEVELOPMENT_ELECTION_PIN = "123456";
+export const DEVELOPMENT_ELECTION_PIN = "ABCDEFGH";
 
 export function isDevelopmentElectionPin(pin: string) {
   return (
@@ -30,13 +30,13 @@ export async function developmentElectionSession(db: DB) {
   if (!sessions.length)
     throw new HttpError(
       503,
-      "Mã OTP development 123456 hợp lệ, nhưng chưa bật bầu cử trực tuyến. Quản trị viên cần mở Bầu cử → Settings để bật và lưu địa điểm.",
+      "Mã OTP development ABCDEFGH hợp lệ, nhưng chưa bật bầu cử trực tuyến. Quản trị viên cần mở Bầu cử → Settings để bật và lưu địa điểm.",
       "DEV_SESSION_NOT_CONFIGURED",
     );
   if (sessions.length > 1)
     throw new HttpError(
       503,
-      "Có nhiều phiên bầu cử công khai. Đặt PUBLIC_ELECTION_DEV_ID trong cấu hình máy chủ để chọn cuộc bầu cử dùng mã 123456.",
+      "Có nhiều phiên bầu cử công khai. Đặt PUBLIC_ELECTION_DEV_ID trong cấu hình máy chủ để chọn cuộc bầu cử dùng mã ABCDEFGH.",
       "DEV_SESSION_AMBIGUOUS",
     );
   return sessions[0];

@@ -11,6 +11,10 @@ export async function electionOtpDocument(
   items: Array<{ order: number; pin: string; usedAt: string | null }>,
   baseUrl?: string,
 ): Promise<Buffer> {
+  const instructions = PUBLIC_OTP_CARD_INSTRUCTIONS.replace(
+    " Mỗi mã chỉ dùng một lần.",
+    "\nMỗi mã chỉ dùng một lần.",
+  );
   // Keep each generated image with its card so rendering cannot use a different URL.
   const cards: Array<{ item: (typeof items)[number]; qrBuffer: Buffer }> = [];
   for (const item of items) {
@@ -55,68 +59,94 @@ export async function electionOtpDocument(
             used ? "#f1f1ef" : "#ffffff",
             used ? "#d2d3d0" : "#cfdacf",
           );
+        const contentWidth = width - 24;
         const headerHeight = doc
           .fontSize(8)
-          .heightOfString(PUBLIC_OTP_CARD_HEADER, { width: width - 28 });
+          .heightOfString(PUBLIC_OTP_CARD_HEADER, {
+            width: contentWidth,
+            characterSpacing: 0,
+          });
         doc
           .fillColor(secondaryColor)
-          .text(PUBLIC_OTP_CARD_HEADER, x + 14, y + 12, {
-            width: width - 28,
+          .text(PUBLIC_OTP_CARD_HEADER, x + 12, y + 10, {
+            width: contentWidth,
+            height: headerHeight,
+            characterSpacing: 0,
             align: "center",
           });
-        const titleY = y + 12 + headerHeight + 4;
+        const titleY = y + 10 + headerHeight + 3;
         const titleHeight = Math.min(
-          43,
-          doc.fontSize(11).heightOfString(title, { width: width - 28 }),
+          30,
+          doc.fontSize(10).heightOfString(title, {
+            width: contentWidth,
+            characterSpacing: 0,
+          }),
         );
-        const dividerY = titleY + titleHeight + 2;
+        const dividerY = titleY + titleHeight + 4;
         doc
-          .fontSize(11)
           .fillColor(used ? "#686a65" : "#215e3d")
-          .text(title, x + 14, titleY, {
-            width: width - 28,
-            height: 43,
+          .text(title, x + 12, titleY, {
+            width: contentWidth,
+            height: titleHeight,
+            characterSpacing: 0,
             align: "center",
             ellipsis: true,
           });
         doc
-          .moveTo(x + 14, dividerY)
-          .lineTo(x + width - 14, dividerY)
+          .moveTo(x + 12, dividerY)
+          .lineTo(x + width - 12, dividerY)
           .strokeColor(used ? "#d2d3d0" : "#e6e4dd")
           .stroke();
-        // QR Code
-        const qrSize = 90;
-        const qrX = x + (width - qrSize) / 2;
-        const qrY = dividerY + 12;
+
+        // Reserve the instructions first, then fit the QR and PIN
+        // side by side in the remaining space inside this card.
+        const instructionsHeight = Math.min(
+          28,
+          doc.fontSize(7.5).heightOfString(instructions, {
+            width: contentWidth,
+            characterSpacing: 0,
+            lineGap: 1,
+          }),
+        );
+        const instructionsY = y + height - 12 - instructionsHeight;
+        const bodyY = dividerY + 8;
+        const bodyHeight = instructionsY - 8 - bodyY;
+        const qrSize = Math.min(64, bodyHeight);
+        const qrX = x + 12;
+        const qrY = bodyY + (bodyHeight - qrSize) / 2;
         doc.image(qrBuffer, qrX, qrY, { width: qrSize, height: qrSize });
-        const pinY = qrY + qrSize + 8;
+
+        const pinX = qrX + qrSize + 12;
+        const pinWidth = x + width - 12 - pinX;
+        const characterSpacing = 1;
+        let pinFontSize = 20;
+        doc.fontSize(pinFontSize);
+        while (
+          pinFontSize > 12 &&
+          (doc.widthOfString(item.pin, { characterSpacing }) > pinWidth - 8 ||
+            doc.currentLineHeight(true) > bodyHeight)
+        ) {
+          doc.fontSize(--pinFontSize);
+        }
+        const pinTextWidth = doc.widthOfString(item.pin, { characterSpacing });
+        const pinY = bodyY + (bodyHeight - doc.currentLineHeight(true)) / 2;
         doc
-          .fontSize(40)
           .fillColor(used ? "#686a65" : "#1a1a17")
-          .text(item.pin, x + 14, pinY, {
-            width: width - 28,
-            align: "center",
-            characterSpacing: 4,
+          .text(item.pin, pinX + (pinWidth - pinTextWidth) / 2, pinY, {
+            width: pinWidth,
+            characterSpacing,
             lineBreak: false,
           });
         doc
-          .fontSize(8.5)
-          .fillColor(secondaryColor)
-          .text(PUBLIC_OTP_CARD_INSTRUCTIONS, x + 16, pinY + 55, {
-            width: width - 32,
-            height: 43,
-            align: "center",
-            lineGap: 2,
-          });
-        doc
           .fontSize(7.5)
-          .fillColor(used ? "#686a65" : "#215e3d")
-          .text(
-            `${item.order} · ${item.usedAt ? "Đã sử dụng" : "Chưa sử dụng"}`,
-            x + 14,
-            y + height - 19,
-            { width: width - 28, align: "center", lineBreak: false },
-          );
+          .fillColor(secondaryColor)
+          .text(instructions, x + 12, instructionsY, {
+            width: contentWidth,
+            height: instructionsHeight,
+            characterSpacing: 0,
+            align: "center",
+            lineGap: 1,
+          });
         doc.restore();
       }
       if (!items.length) {

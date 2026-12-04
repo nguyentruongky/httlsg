@@ -1,6 +1,11 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Button, Dialog, Input } from "@org/ui";
+import {
+  ELECTION_OTP_LENGTH,
+  ELECTION_OTP_PATTERN,
+  formatElectionOtpInput,
+} from "@org/core";
 export function ScrutineerQrScanner({
   onScan,
   disabled,
@@ -253,7 +258,12 @@ export function ScrutineerQrScanner({
             id="scrutineer-ticket-code"
             type="text"
             autoFocus
-            inputMode="numeric"
+            inputMode="text"
+            autoCapitalize="characters"
+            autoCorrect="off"
+            spellCheck={false}
+            maxLength={ELECTION_OTP_LENGTH}
+            pattern="[A-Z]{8}"
             autoComplete="one-time-code"
             value={manualCode}
             aria-label="Mã OTP"
@@ -262,14 +272,14 @@ export function ScrutineerQrScanner({
               verificationError ? "scrutineer-otp-error" : undefined
             }
             onChange={(event) => {
-              const code = event.target.value;
+              const code = formatElectionOtpInput(event.target.value);
               setManualCode(code);
               setVerificationError("");
-              if (/^\d{6}$/.test(code.trim())) {
-                void submitCode(code.trim());
+              if (ELECTION_OTP_PATTERN.test(code)) {
+                void submitCode(code);
               }
             }}
-            placeholder="000000"
+            placeholder="ABCDEFGH"
             className="h-12 w-full text-base"
             disabled={disabled || verifying}
           />

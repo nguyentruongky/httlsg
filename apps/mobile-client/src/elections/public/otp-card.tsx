@@ -90,7 +90,7 @@ export function OtpCard({
       )}
       <p
         className={cn(
-          "my-2 font-mono text-3xl font-bold tracking-[.2em]",
+          "my-2 whitespace-nowrap font-mono text-2xl font-bold tracking-[.12em]",
           used ? "text-[#686a65]" : "text-[#1a1a17]",
         )}
       >

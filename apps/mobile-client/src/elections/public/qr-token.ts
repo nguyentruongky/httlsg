@@ -1,8 +1,11 @@
+import { ElectionOtpSchema } from "@org/core";
+
 export function publicQrCredential(
   value: string,
 ): { pin: string } | { token: string } {
   const raw = value.trim();
-  if (/^\d{6}$/.test(raw)) return { pin: raw };
+  const code = ElectionOtpSchema.safeParse(raw);
+  if (code.success) return { pin: code.data };
   if (/^[A-Za-z0-9_-]{43}$/.test(raw)) return { token: raw };
   try {
     const url = new URL(raw, window.location.origin);
@@ -11,6 +14,8 @@ export function publicQrCredential(
       !/^\/bau-cu\/?$/.test(url.pathname)
     )
       throw new Error();
+    const pin = ElectionOtpSchema.safeParse(url.searchParams.get("code"));
+    if (pin.success) return { pin: pin.data };
     const token =
       new URLSearchParams(url.hash.slice(1)).get("join") ??
       url.searchParams.get("token");

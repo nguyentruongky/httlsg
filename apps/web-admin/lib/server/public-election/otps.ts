@@ -1,11 +1,11 @@
-import { randomInt } from "node:crypto";
 import { z } from "zod";
-import type { AuthUser } from "@org/core";
+import { ELECTION_OTP_PATTERN, type AuthUser } from "@org/core";
 import type { DB } from "../db";
 import { HttpError } from "../http";
 import { electionLog, requireElection } from "../elections";
 import { publicCredentialHash } from "./credentials";
 import { encryptElectionOtp, decryptElectionOtp } from "./otp-crypto";
+import { generateElectionOtp } from "./otp-generator";
 
 const BatchInput = z
   .object({ count: z.number().int().min(1).max(1000), requestId: z.uuid() })
@@ -63,8 +63,7 @@ export async function publicElectionOtps(
       ) {
         const candidates = new Map<string, string>();
         for (let i = 0; i < (data.count - hashes.size) * 2; i++) {
-          const pin = String(randomInt(1000000)).padStart(6, "0");
-          if (pin === "123456") continue; // Reserved for development entry.
+          const pin = generateElectionOtp();
           const hash = publicCredentialHash("pin", pin);
           if (!hashes.has(hash)) candidates.set(hash, pin);
         }
@@ -105,14 +104,17 @@ export async function publicElectionOtps(
       [session.id],
     )
   ).rows;
-  const items = rows.map((row, index) => ({
-    id: row.id,
-    order: index + 1,
-    batchId: row.batch_id,
-    pin: decryptElectionOtp(row.encrypted_pin, session.id),
-    createdAt: new Date(row.created_at).toISOString(),
-    usedAt: row.consumed_at ? new Date(row.consumed_at).toISOString() : null,
-  }));
+  const items = rows
+    .map((row) => ({
+      id: row.id,
+      batchId: row.batch_id,
+      pin: decryptElectionOtp(row.encrypted_pin, session.id),
+      createdAt: new Date(row.created_at).toISOString(),
+      usedAt: row.consumed_at ? new Date(row.consumed_at).toISOString() : null,
+    }))
+    // Keep legacy encrypted records for history, but only distribute valid codes.
+    .filter((item) => ELECTION_OTP_PATTERN.test(item.pin))
+    .map((item, index) => ({ ...item, order: index + 1 }));
   if (method === "GET" && input.download === "1") {
     const { electionOtpDocument } = await import("./otp-document");
     await electionLog(

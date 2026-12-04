@@ -1,4 +1,3 @@
-import { randomInt } from "node:crypto";
 import { z } from "zod";
 import type { AuthUser } from "@org/core";
 import type { DB } from "../db";
@@ -6,6 +5,7 @@ import { HttpError } from "../http";
 import { electionLog, requireElection } from "../elections";
 import { publicCredentialHash, publicNonce } from "./credentials";
 import { DEVELOPMENT_ELECTION_PIN } from "./development-pin";
+import { generateElectionOtp } from "./otp-generator";
 const Config = z
   .object({
     enabled: z.boolean(),
@@ -108,7 +108,7 @@ export async function publicElectionSettings(
     pin =
       process.env.NODE_ENV === "development" && attempt === 0
         ? DEVELOPMENT_ELECTION_PIN
-        : String(randomInt(1000000)).padStart(6, "0");
+        : generateElectionOtp();
     pinHash = publicCredentialHash("pin", pin);
     if (
       !(

@@ -1,3 +1,13 @@
+export function isElectionLocationDenied(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    typeof error.cause === "object" &&
+    error.cause !== null &&
+    "code" in error.cause &&
+    error.cause.code === 1
+  );
+}
+
 export function currentElectionLocation(): Promise<GeolocationPosition> {
   if (import.meta.env?.DEV) {
     const values = {
